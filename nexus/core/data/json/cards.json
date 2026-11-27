@@ -1,0 +1,21 @@
+{
+  "_comment": "规则书 §7 卡牌表：11 种、合计 40 张；以及地图上的 8 件普通道具（独立卡实例，不从公共牌库扣除）。",
+  "cards": [
+    {"id": "potion", "name": "伤药", "count": 8, "ap": 1, "kind": "consumable", "target_filter": "ally_injured",
+     "effects": [{"op": "heal", "amount": 3, "on": "hit"}]},
+    {"id": "energy_drink", "name": "能量饮料", "count": 5, "ap": 1, "kind": "consumable", "target_filter": "ally_ep_not_full",
+     "effects": [{"op": "restore_ep", "amount": 2, "on": "hit"}]},
+    {"id": "evolution_stone", "name": "进化石", "count": 6, "ap": 2, "kind": "stone", "target_filter": "ally_can_evolve"},
+    {"id": "eviolite", "name": "进化辉石", "count": 4, "ap": 1, "kind": "eviolite", "target_filter": "ally_eviolite_ok"},
+    {"id": "smoke_bomb", "name": "烟雾弹", "count": 4, "ap": 1, "kind": "consumable", "target_filter": "ally_active",
+     "effects": [{"op": "field", "kind": "smoke", "on": "target_tile"}]},
+    {"id": "scanner", "name": "探测仪", "count": 4, "ap": 1, "kind": "consumable", "target_filter": "ally_active",
+     "effects": [{"op": "scout", "range": 1, "max_targets": 2, "levels": 1}]},
+    {"id": "rain_dance", "name": "求雨", "count": 2, "ap": 2, "kind": "weather", "weather": "rain"},
+    {"id": "sunny_day", "name": "大晴天", "count": 2, "ap": 2, "kind": "weather", "weather": "sun"},
+    {"id": "tm_protect", "name": "学习机：守住", "count": 2, "ap": 1, "kind": "tm", "teach": "protect"},
+    {"id": "tm_energy_ball", "name": "学习机：能量球", "count": 2, "ap": 1, "kind": "tm", "teach": "energy_ball"},
+    {"id": "tm_agility", "name": "学习机：高速移动", "count": 1, "ap": 1, "kind": "tm", "teach": "agility"}
+  ],
+  "map_items": ["potion", "potion", "energy_drink", "energy_drink", "evolution_stone", "eviolite", "smoke_bomb", "scanner"]
+}

@@ -1,0 +1,17 @@
+{
+  "_comment": "规则书 §5 简化属性表。super = 克制(+1/目标属性)，resist = 抵抗(-1/目标属性)，immune = 免疫(整次伤害为0)。只有规则书列出攻击行的 14 个属性；dragon/dark/bug/fairy 在标准原型中不作为攻击属性出现。",
+  "normal":   {"super": [], "resist": ["rock", "steel"], "immune": ["ghost"]},
+  "fire":     {"super": ["grass", "ice", "steel"], "resist": ["fire", "water", "rock"], "immune": []},
+  "water":    {"super": ["fire", "rock", "ground"], "resist": ["water", "grass"], "immune": []},
+  "grass":    {"super": ["water", "ground", "rock"], "resist": ["fire", "grass", "flying", "poison", "steel"], "immune": []},
+  "electric": {"super": ["water", "flying"], "resist": ["electric", "grass"], "immune": ["ground"]},
+  "flying":   {"super": ["grass", "fighting"], "resist": ["electric", "rock", "steel"], "immune": []},
+  "fighting": {"super": ["normal", "rock", "steel", "ice"], "resist": ["flying", "psychic", "poison"], "immune": ["ghost"]},
+  "rock":     {"super": ["fire", "flying", "ice"], "resist": ["fighting", "ground", "steel"], "immune": []},
+  "ground":   {"super": ["fire", "electric", "rock", "steel", "poison"], "resist": ["grass"], "immune": ["flying"]},
+  "ghost":    {"super": ["ghost", "psychic"], "resist": [], "immune": ["normal"]},
+  "psychic":  {"super": ["fighting", "poison"], "resist": ["psychic", "steel"], "immune": []},
+  "poison":   {"super": ["grass"], "resist": ["poison", "ground", "rock", "ghost"], "immune": ["steel"]},
+  "ice":      {"super": ["grass", "ground", "flying"], "resist": ["fire", "water", "ice", "steel"], "immune": []},
+  "steel":    {"super": ["rock", "ice"], "resist": ["fire", "water", "electric", "steel"], "immune": []}
+}

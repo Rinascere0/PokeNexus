@@ -1,0 +1,25 @@
+{
+  "_comment": "规则书 §7.1 强化：普通/高级/终局各 6 个。handler 是 systems/augments.py 中注册的处理函数名。designate = 选择时需要指定的单位数（0/1/2）。ai_value 是规则 AI 的固定估值（可调，不影响规则）。",
+  "augments": [
+    {"id": "sixth_sense", "name": "第六感", "tier": "normal", "handler": "sixth_sense", "designate": 0, "ai_value": 70},
+    {"id": "void_within", "name": "空无之中", "tier": "normal", "handler": "void_within", "designate": 0, "ai_value": 55},
+    {"id": "nimble_steps", "name": "灵巧步伐", "tier": "normal", "handler": "nimble_steps", "designate": 0, "ai_value": 60},
+    {"id": "resource_recycle", "name": "资源回收", "tier": "normal", "handler": "resource_recycle", "designate": 0, "ai_value": 50},
+    {"id": "grass_ambush", "name": "草木皆兵", "tier": "normal", "handler": "grass_ambush", "designate": 0, "ai_value": 45},
+    {"id": "energy_reserve", "name": "能量储备", "tier": "normal", "handler": "energy_reserve", "designate": 0, "ai_value": 80},
+
+    {"id": "first_strike", "name": "先发制人", "tier": "advanced", "handler": "first_strike", "designate": 0, "ai_value": 90},
+    {"id": "mutual_support", "name": "共同进退", "tier": "advanced", "handler": "mutual_support", "designate": 0, "ai_value": 100},
+    {"id": "little_giant", "name": "小小巨人", "tier": "advanced", "handler": "little_giant", "designate": 0, "ai_value": 65},
+    {"id": "counter_balance", "name": "攻守转换", "tier": "advanced", "handler": "counter_balance", "designate": 0, "ai_value": 50},
+    {"id": "weather_cycle", "name": "天气循环", "tier": "advanced", "handler": "weather_cycle", "designate": 0, "ai_value": 35},
+    {"id": "lone_monarch", "name": "孤高王者", "tier": "advanced", "handler": "lone_monarch", "designate": 1, "ai_value": 70},
+
+    {"id": "battle_momentum", "name": "战斗惯性", "tier": "final", "handler": "battle_momentum", "designate": 0, "ai_value": 75},
+    {"id": "omniscience", "name": "全域感知", "tier": "final", "handler": "omniscience", "designate": 0, "ai_value": 60},
+    {"id": "hold_ground", "name": "坚守阵地", "tier": "final", "handler": "hold_ground", "designate": 0, "ai_value": 65},
+    {"id": "last_stand", "name": "背水一战", "tier": "final", "handler": "last_stand", "designate": 0, "ai_value": 40},
+    {"id": "energy_surge", "name": "能量涌动", "tier": "final", "handler": "energy_surge", "designate": 0, "ai_value": 85},
+    {"id": "final_resonance", "name": "最终共鸣", "tier": "final", "handler": "final_resonance", "designate": 2, "ai_value": 80}
+  ]
+}

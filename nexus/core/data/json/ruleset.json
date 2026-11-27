@@ -1,0 +1,108 @@
+{
+  "_comment": "全部可调数值（原型参数，未经实战平衡验证）。修改任何一项都要记入 CHANGELOG.md，并会使 rulesetHash 变化（旧存档/回放拒绝加载）。",
+  "ruleset_version": "2.1",
+
+  "board_size": 9,
+  "players": 2,
+  "team_size": 6,
+  "open_draft_slots": 6,
+  "draft_order": [0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0],
+  "max_rounds": 12,
+
+  "ap_schedule": [{"from_round": 1, "ap": 6}, {"from_round": 4, "ap": 7}, {"from_round": 8, "ap": 8}],
+  "max_extra_ap_per_round": 2,
+  "ep": {"initial": 2, "max": 3, "round_recovery": 1, "charge_amount": 2, "discard_convert_amount": 1},
+  "fatigue": {"free_actions_per_round": 2, "extra_ap": 1},
+  "damage_action_limit_per_round": 2,
+  "max_free_actions_per_round": 1,
+
+  "hand": {"limit": 6, "initial_draw": 3, "round_draw": 1},
+
+  "event_cap": 256,
+  "shield_cap": 3,
+
+  "costs": {
+    "move": 1, "scout": 1, "explore": 1, "move_explore": 2, "awaken": 1, "basic_attack": 2,
+    "charge": 1, "evolve": 2, "unequip_eviolite": 1, "specialize": 2, "claim": 1, "guard": 1,
+    "discard_for_energy": 1, "link": 2, "emergency_wake": 2, "declare": 1, "draw": 1
+  },
+
+  "growth": {
+    "stage_xp_cost": [2, 3],
+    "stage_fragment_cost": [2, 3],
+    "evolve_hp_delta": 2,
+    "eviolite_hp_delta": 2,
+    "specialize_xp": 2,
+    "specialize_fragments": 2,
+    "base_skill_slots": 3,
+    "evolved_skill_slots": 4,
+    "support_rp_threshold": 3
+  },
+  "rewards": {
+    "find_partner_xp": 1, "find_partner_rp": 1, "resource_xp": 1,
+    "ko_xp": 1, "ko_rp": 2, "first_evolve_rp": 1, "relic_xp": 1, "relic_rp": 1
+  },
+
+  "vision_range": 2,
+  "scout_range": 1,
+  "search_range": 2,
+
+  "relic_tiles": [38, 40, 42],
+  "central_relic_tile": 40,
+  "core_tiles": [4, 76],
+
+  "deploy": {
+    "home_rows": {"0": [0, 1], "1": [7, 8]},
+    "regional_rows": {"0": [0, 1, 2], "1": [6, 7, 8]},
+    "central_rows": [3, 5],
+    "ambush_max_distance": 2,
+    "regional_near_distance": 3,
+    "resource_near_distance": 3,
+    "layout_retries": 100
+  },
+  "map": {
+    "items_per_side": 4,
+    "fragments_per_side": 3,
+    "traps_per_side": 2,
+    "voltorb_total": 3,
+    "decoy_total": 1,
+    "rifts_per_side": 1,
+    "side_items_fixed": ["potion", "energy_drink"],
+    "side_items_pool": ["evolution_stone", "eviolite", "smoke_bomb", "scanner"]
+  },
+
+  "augment_rounds": [2, 5, 8],
+  "augment_tiers": ["normal", "advanced", "final"],
+  "augment_candidates": 3,
+
+  "link": {"start_round": 5, "range": 4, "max_triggers_per_round": 1},
+
+  "declare": {"min_round": 1, "max_round": 11},
+
+  "victory": {
+    "ace": {"rp": 8, "kinds": 2},
+    "resonance": {"count": 4, "unit_rp": 3, "total_rp": 16},
+    "hegemony": {"cp": 10, "relics": 2},
+    "suppression": {"kills": 4}
+  },
+  "vp": {"ko": 3, "relic": 2, "unit_rp3": 2, "partner_found": 1, "ace_bonus": 3, "enemy_core": 3},
+
+  "status": {
+    "burn": 2, "poison": 3, "electrified": 2, "bind": 1, "freeze": 1, "sleep": 1,
+    "taunt": 1, "weaken": 2, "mark": 2, "leech": 2, "protect": 1
+  },
+  "weather": {"duration": 2},
+  "field": {"duration": 2, "smoke": "round_end"},
+
+  "counter": {"power": -1, "ep": 1},
+  "intercept": {"ep": 1, "min_arm": 1},
+  "vigilance": {"ep": 1},
+  "voltorb_damage": 3,
+  "fire_field_damage": 1,
+  "conduction_damage": 1,
+  "grass_field_heal": 1,
+  "status_tick_damage": 1,
+  "ice_duration": 2,
+
+  "ai": {"max_commands_per_round": 32}
+}

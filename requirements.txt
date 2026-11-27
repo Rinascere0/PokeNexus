@@ -1,0 +1,8 @@
+# 运行期依赖（开发环境已安装这些版本）
+PyQt5==5.15.6
+
+# 仅构建工具需要：tools/build_assets.py
+Pillow==9.5.0
+
+# 仅打包需要（M5）
+pyinstaller==5.13.0
