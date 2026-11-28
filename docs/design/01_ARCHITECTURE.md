@@ -30,46 +30,32 @@ PokeNexus/
 │  ├─ __init__.py                 # __version__
 │  ├─ __main__.py                 # python -m nexus
 │  ├─ core/
-│  │  ├─ enums.py                 # Phase / Terrain / ContentKind / IntelLevel / UnitLife / ActionKind / ...
-│  │  ├─ constants.py             # 尺寸 9、方向、邻接次序、玩家数
-│  │  ├─ events.py                # GameEvent、事件类型常量
-│  │  ├─ actions.py               # GameAction、ActionResult、PendingChoice、ValidationResult
-│  │  ├─ model.py                 # GameState / PlayerState / UnitState / TileState / 情报记录
-│  │  ├─ rng.py                   # PCG32
+│  │  ├─ enums.py  constants.py  rng.py
+│  │  ├─ events.py               # GameEvent、ViewerEvent、事件类型常量
+│  │  ├─ actions.py              # GameAction、Cost、ValidationResult、ActionResult
+│  │  ├─ model.py                # 汇总导出
+│  │  ├─ model_units.py          # UnitState、TileState、IntelRecord、UnitIntel
+│  │  ├─ model_game.py           # PlayerState、选秀/部署、GameState
 │  │  ├─ data/
-│  │  │  ├─ defs.py               # SpeciesDef / SkillDef / CardDef / AugmentDef / FusionDef / Ruleset
-│  │  │  ├─ registry.py           # DataRegistry：加载、校验、rulesetHash
-│  │  │  └─ json/                 # 9 个数据文件（见 03）
-│  │  ├─ systems/                 # 规则子系统（无状态函数 + 显式传入 state）
-│  │  │  ├─ board.py              # 地形通行性、邻接、BFS 可达
-│  │  │  ├─ visibility.py         # 视野重算
-│  │  │  ├─ intel.py              # 情报等级、线索、观察更新
-│  │  │  ├─ movement.py           # 路径执行（含隐藏碰撞停止）
-│  │  │  ├─ targeting.py          # 形状解析、命中快照
-│  │  │  ├─ effects.py            # 效果执行器（数据驱动 op → 函数）
-│  │  │  ├─ damage.py             # 伤害公式、属性修正、护盾/守住
-│  │  │  ├─ reaction.py           # 反击、拦截、警戒
-│  │  │  ├─ status.py             # 异常状态
-│  │  │  ├─ environment.py        # 天气、局部场地、元素连锁
-│  │  │  ├─ growth.py             # XP/RP、进化、辉石、专精、学技能
-│  │  │  ├─ cards.py              # 牌库、手牌、弃牌
-│  │  │  ├─ augments.py           # 强化候选与触发钩子
-│  │  │  ├─ fusion.py             # 融合链接
-│  │  │  ├─ control.py            # 遗迹/核心控制、CP
-│  │  │  └─ victory.py            # 宣言、全灭、VP 评分
+│  │  │  ├─ defs.py  ruleset.py  # 定义；Ruleset = 原始字典 + 类型化属性
+│  │  │  ├─ validate.py  validate_content.py    # 解析与校验
+│  │  │  ├─ registry.py          # DataRegistry：读取 8 个 JSON、交叉校验、rulesetHash
+│  │  │  └─ json/                # 8 个数据文件 + manifest.json
+│  │  ├─ systems/
+│  │  │  ├─ board.py             # 地形通行、视线、可达搜索、推动方向
+│  │  │  ├─ visibility.py  intel.py
+│  │  │  └─ growth.py  cards.py  # 目前只有发现奖励与抽牌，M3 补全
 │  │  ├─ engine/
-│  │  │  ├─ setup.py              # 建局：选秀状态、部署校验、地图自动布局
-│  │  │  ├─ costs.py              # AP/疲劳/EP/减免计算
-│  │  │  ├─ validator.py          # 合法命令枚举 + 单命令校验（纯投影）
-│  │  │  ├─ preview.py            # 已知信息预览（伤害、费用）
-│  │  │  ├─ handlers.py           # ActionKind → 执行函数 的注册表
-│  │  │  ├─ round_system.py       # RoundStart / AugmentChoice / RoundEnd
-│  │  │  ├─ rules_engine.py       # 门面：事务、切换行动者、历史
-│  │  │  ├─ projection.py         # PlayerView / SpectatorView
-│  │  │  ├─ invariants.py         # 事务后断言
-│  │  │  ├─ hashing.py            # 稳定序列化 + SHA256
-│  │  │  └─ serialization.py      # 存档/回放的 dict ⇄ 对象
-│  │  └─ stats.py                 # 对局统计聚合
+│  │  │  ├─ context.py           # RuleContext、RuleError、RuleOverflow
+│  │  │  ├─ setup.py  setup_layout.py
+│  │  │  ├─ costs.py  viewutil.py  validator.py  validator_rules.py  candidates.py
+│  │  │  ├─ handlers.py  explore.py
+│  │  │  ├─ projection.py  projection_units.py  projection_setup.py
+│  │  │  ├─ render.py            # GameEvent → 各观看者的 ViewerEvent
+│  │  │  ├─ round_system.py  invariants.py
+│  │  │  ├─ codec.py             # 按类型注解生成的 encode / clone（比通用递归快 5 倍）
+│  │  │  ├─ serialization.py     # 编解码、state_hash
+│  │  │  └─ rules_engine.py      # 门面
 │  ├─ app/
 │  │  ├─ match_controller.py      # 驱动阶段、调用 agent、产出界面可消费的更新
 │  │  ├─ agents.py                # IGameAgent、HumanAgent（由界面喂命令）、AgentRunner

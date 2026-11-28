@@ -1,0 +1,114 @@
+"""投影：把真值状态变成某个玩家的 PlayerView。
+
+这是**纯函数**，只读取：
+- GameState 中公共的部分（地形、公开清理状态、场地、控制、轮次、双方 AP/CP、宣言、击倒数……）
+- 该玩家自己的私有字段（手牌、碎片、情报、令牌……）
+
+绝不读取对手的私有字段，也绝不读取"该玩家尚未获知的格内容"。
+输出只含基础类型、dict、list，可直接 json.dumps；T09 比较的就是这个序列化结果。
+"""
+
+from typing import Any, Dict
+
+from ..constants import TILE_COUNT
+from ..data.registry import DataRegistry
+from ..enums import Phase
+from ..model_game import GameState, PlayerState
+from .projection_setup import deploy_view, draft_view, roster_view
+from .projection_units import enemy_unit_view, own_unit_view, tile_view
+
+
+def _declaration(declaration) -> Dict[str, Any]:
+    if declaration is None:
+        return None
+    return {"route": declaration.route.name.lower(), "declared_round": declaration.declared_round,
+            "target_unit_id": declaration.target_unit_id,
+            "required_tile_id": declaration.required_tile_id}
+
+
+def _meta(state: GameState, registry: DataRegistry, viewer: int) -> Dict[str, Any]:
+    rules = registry.ruleset
+    pending = state.pending_choice
+    return {
+        "viewer": viewer, "revision": state.revision, "phase": state.phase.name,
+        "round": state.round, "priority_player": state.priority_player,
+        "active_player": state.active_player,
+        "draft_player": state.draft.current_player(list(rules.draft_order))
+        if state.phase == Phase.DRAFT else None,
+        "decider": pending.decider if pending is not None else None,
+        "intercept_enabled": state.intercept_enabled[viewer],
+        "ruleset_hash": registry.ruleset_hash,
+        "vision_range": rules.vision_range, "scout_range": rules.scout_range,
+        "max_extra_ap": rules.max_extra_ap, "hand_limit": rules.hand_limit,
+    }
+
+
+def _you(state: GameState, registry: DataRegistry, me: PlayerState) -> Dict[str, Any]:
+    hand = []
+    for instance in sorted(me.hand):
+        card = registry.cards[state.card_defs[instance]]
+        hand.append({"instance": instance, "id": card.id, "name": card.name,
+                     "ap": card.ap, "kind": card.kind.name.lower()})
+    fusion = None
+    if me.fusion is not None:
+        fusion = {"link_id": me.fusion.link_id, "name": registry.fusions[me.fusion.link_id].name,
+                  "unit_a": me.fusion.unit_a, "unit_b": me.fusion.unit_b}
+    return {
+        "id": me.id, "ap": me.ap, "extra_ap_used": me.extra_ap_used, "ended": me.ended,
+        "hand": hand, "fragments": me.fragments, "cp": me.cp,
+        "augments": list(me.augments),
+        "augment_state": dict((k, int(v)) for k, v in sorted(me.augment_state.items())),
+        "augment_targets": dict((k, list(v)) for k, v in sorted(me.augment_targets.items())),
+        "fusion": fusion, "link_used": me.link_used, "declaration": _declaration(me.declaration),
+        "free_action_used": me.free_action_used, "discard_used": me.discard_used,
+        "emergency_wake_used": me.emergency_wake_used, "extra_rift_taken": me.extra_rift_taken,
+        "found_partners": list(me.found_partners),
+        "can_emergency_wake": not me.emergency_wake_used
+        and not any(u.is_active for u in state.units if u.owner == me.id)
+        and any(u.is_dormant for u in state.units if u.owner == me.id),
+    }
+
+
+def _opponent(state: GameState, registry: DataRegistry, foe: PlayerState, viewer: int) -> Dict[str, Any]:
+    return {
+        "id": foe.id, "ap": foe.ap, "ended": foe.ended, "hand_count": len(foe.hand),
+        "cp": foe.cp, "augment_count": len(foe.augments),
+        "declaration": _declaration(foe.declaration),
+        "rp_floor": foe.rp_floor,
+        "defeated": sum(1 for u in state.units if u.owner == foe.id and u.is_defeated),
+        "link_established": foe.fusion is not None,
+        "roster": roster_view(state, registry, foe.id, viewer),
+    }
+
+
+def _result(state: GameState) -> Dict[str, Any]:
+    result = state.result
+    return {"outcome": result.outcome.name, "route": result.route.name.lower() if result.route else None,
+            "winner": result.winner, "finished_round": result.finished_round,
+            "reason": result.reason, "vp": [dict(sorted(v.items())) for v in result.vp]}
+
+
+def build_view(state: GameState, registry: DataRegistry, viewer: int) -> Dict[str, Any]:
+    me = state.players[viewer]
+    foe = state.players[1 - viewer]
+    pending = state.pending_choice
+    view = {
+        "meta": _meta(state, registry, viewer),
+        "you": _you(state, registry, me),
+        "opponent": _opponent(state, registry, foe, viewer),
+        "tiles": [tile_view(state, registry, me, tile) for tile in range(TILE_COUNT)],
+        "own_units": [own_unit_view(state, registry, u) for u in state.units if u.owner == viewer],
+        "enemy_units": [enemy_unit_view(state, registry, me, record)
+                        for _uid, record in sorted(me.unit_intel.items())],
+        "cards": {"deck_count": len(state.deck),
+                  "discard": [state.card_defs[c] for c in state.discard]},
+        "world": {"weather": state.weather.name.lower(),
+                  "weather_remaining": state.weather_remaining},
+        "draft": draft_view(state, registry, viewer) if state.phase == Phase.DRAFT else None,
+        "deploy": deploy_view(state, registry, viewer) if state.phase == Phase.DEPLOY else None,
+        "augment": None,
+        "pending": None if pending is None or pending.decider != viewer
+        else {"kind": pending.kind, "context": pending.context},
+        "result": _result(state) if state.phase == Phase.FINISHED else None,
+    }
+    return view
