@@ -42,7 +42,7 @@ class Ruleset(object):
         "augment_rounds", "augment_tiers", "augment_candidates",
         "link.start_round", "link.range", "link.max_triggers_per_round",
         "declare.min_round", "declare.max_round", "victory", "vp", "status",
-        "weather.duration", "field.duration", "field.smoke",
+        "weather.duration", "field.duration", "field.smoke_bomb",
         "counter.power", "counter.ep", "intercept.ep", "intercept.min_arm", "vigilance.ep",
         "voltorb_damage", "fire_field_damage", "conduction_damage", "grass_field_heal",
         "status_tick_damage", "ai.max_commands_per_round",
@@ -123,8 +123,9 @@ class Ruleset(object):
     status = _path("status", dict)
 
     @property
-    def field_smoke(self) -> Any:
-        return self.get("field.smoke")
+    def field_smoke_bomb(self) -> Any:
+        """烟雾弹（卡牌）产生的烟雾的持续时间："round_end" 表示到本轮末。"""
+        return self.get("field.smoke_bomb")
 
     # ------------------------------------------------------------------ 派生
     def ap_of(self, round_no: int) -> int:
@@ -146,9 +147,6 @@ class Ruleset(object):
         """某异常状态的持续轮末次数。"""
         return int(self.status[kind.name.lower()])
 
-    def field_duration_for(self, kind_name: str) -> Any:
-        """局部场地持续时间：烟雾取 field.smoke，其余取 field.duration。"""
-        return self.field_smoke if kind_name == "smoke" else self.field_duration
 
     def home_rows(self, player: int) -> Tuple[int, ...]:
         return tuple(int(r) for r in self.deploy["home_rows"][str(player)])

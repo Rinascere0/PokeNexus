@@ -15,7 +15,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from ..constants import TILE_COUNT, tile_id
 from ..enums import ElementType, Role, Terrain
-from .defs import AugmentDef, CardDef, FusionDef, MapDef, SkillDef, SpeciesDef, TypeChart
+from .defs import AugmentDef, FusionDef, MapDef, TypeChart
 from .ruleset import DataError, Ruleset
 from .validate import check, enum_or_fail, parse_skills, validate_ruleset
 from .validate_content import parse_cards, parse_species

@@ -5,19 +5,9 @@ ID 用稳定 snake_case，``name`` 只用于显示、不参与逻辑。
 """
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, Iterable, List, Optional, Tuple
+from typing import Any, Dict, Iterable, Optional, Tuple
 
-from ..enums import (
-    ActionKind,
-    CardKind,
-    ElementType,
-    MovementType,
-    Projectile,
-    Role,
-    SkillShape,
-    StatusKind,
-    Weather,
-)
+from ..enums import CardKind, ElementType, MovementType, Projectile, Role, SkillShape, Weather
 
 # ---------------------------------------------------------------------------- 效果 op
 
@@ -198,6 +188,13 @@ class TypeChart(object):
 
     def has(self, element: Optional[ElementType]) -> bool:
         return element is not None and element in self._rows
+
+    def is_immune(self, attacking: Optional[ElementType], defender_types: Iterable[ElementType]) -> bool:
+        """防守方的任一属性是否免疫该攻击属性。"""
+        if not self.has(attacking):
+            return False
+        immune = self._rows[attacking]["immune"]  # type: ignore[index]
+        return any(t in immune for t in defender_types)
 
     def modifier(self, attacking: Optional[ElementType],
                  defender_types: Iterable[ElementType]) -> int:

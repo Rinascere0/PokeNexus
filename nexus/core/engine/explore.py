@@ -19,6 +19,11 @@ def explore_tile(ctx: RuleContext, unit: UnitState, tile: int) -> None:
     kind = content.content_kind
     base = {"unit_id": unit.id, "tile": tile}
 
+    if kind == ContentKind.NONE:
+        # 移动探索的路径本身踏过了目标格（玩家确知它是空格，踏上去即已清理）：无事发生
+        ctx.emit(Ev.MOVE_STOPPED, unit_id=unit.id, reason="explore_target_already_cleared")
+        return
+
     if kind == ContentKind.EMPTY:
         content.clear_content()
         player.stats.explores += 1

@@ -3,11 +3,11 @@
 不接收 GameState，只读行动者自己的投影——所以合法命令集合、预览、错误码
 在结构上不可能泄露隐藏信息（T09）。真值只在执行阶段读取。
 
-尚未实现的行动（战斗、卡牌、成长、强化、融合、宣言……）一律拒绝并返回 NOT_IMPLEMENTED，
+尚未实现的行动（卡牌、成长、强化、融合、宣言……）一律拒绝并返回 NOT_IMPLEMENTED，
 不会出现在合法命令里。每完成一个里程碑就把对应种类加入 ENABLED。
 """
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict
 
 from ..actions import GameAction, ValidationResult
 from ..data.registry import DataRegistry
@@ -18,6 +18,7 @@ ENABLED = frozenset((
     ActionKind.DRAFT_PICK, ActionKind.DEPLOY, ActionKind.MOVE, ActionKind.SCOUT,
     ActionKind.EXPLORE, ActionKind.MOVE_EXPLORE, ActionKind.AWAKEN, ActionKind.DRAW,
     ActionKind.CHARGE, ActionKind.GUARD, ActionKind.END,
+    ActionKind.BASIC_ATTACK, ActionKind.SKILL,                 # M2
 ))
 
 _ALL_KINDS = frozenset(ActionKind)

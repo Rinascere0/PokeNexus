@@ -11,6 +11,7 @@ from ..constants import manhattan, neighbors, within
 from ..data.registry import DataRegistry
 from ..enums import ActionKind, Phase
 from ..systems.board import path_to, reachable
+from .candidates_combat import skill_candidates
 from .validator import validate
 from .viewutil import move_budget, scout_range, scout_target_problem, tile_crossable, tile_enterable
 
@@ -95,6 +96,12 @@ def action_candidates(view: Dict[str, Any], rules: DataRegistry, player: int, re
             out.append(GameAction(player, revision, ActionKind.CHARGE, unit_id=uid))
         if not unit["vigilance"]:
             out.append(GameAction(player, revision, ActionKind.GUARD, unit_id=uid))
+        # 战斗：强袭与技能（候选一律再过一遍 validate）
+        for tile in neighbors(position):
+            if view["tiles"][tile]["own_unit"] is None:
+                out.append(GameAction(player, revision, ActionKind.BASIC_ATTACK, unit_id=uid, target_tile=tile))
+        for skill in unit["skills"]:
+            out.extend(skill_candidates(view, unit, skill, player, revision))
     return out
 
 

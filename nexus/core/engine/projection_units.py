@@ -23,8 +23,11 @@ def own_unit_view(state: GameState, registry: DataRegistry, unit: UnitState) -> 
         skill = registry.skills[skill_id]
         skills.append({
             "id": skill_id, "name": skill.name, "ap": skill.ap, "ep": skill.ep,
-            "element": skill.element.name.lower() if skill.element else None,
-            "is_damage": skill.is_damage,
+            "element": skill.element.name.lower() if skill.element is not None else None,
+            "is_damage": skill.is_damage, "is_delayed": skill.is_delayed,
+            "shape": skill.shape.name.lower(), "range": skill.range,
+            "projectile": skill.projectile.name.lower(), "target_filter": skill.target_filter,
+            "no_counter": skill.no_counter, "effects": [dict(eff) for eff in skill.effects],
             "exclusive": bool(idx < len(unit.skill_exclusive) and unit.skill_exclusive[idx]),
         })
     evolves = [dict({"to": evo.to, "name": registry.species[evo.to].name, "xp_cost": evo.xp_cost,
@@ -134,4 +137,7 @@ def enemy_unit_view(state: GameState, registry: DataRegistry, me: PlayerState,
                         "arm": snapshot.arm, "mov": snapshot.mov}
         out["skills"] = list(record.skills)
         out["eviolite"] = record.eviolite
+    # 当前可见的敌方单位：看得到它身上的异常（规则书 §5.2"可见其受伤与异常"）；看不见时一概不知
+    if record.current_visible and unit.position is not None:
+        out["statuses"] = [dict({"kind": s.kind.name.lower(), "remaining": s.remaining}) for s in unit.statuses]
     return out

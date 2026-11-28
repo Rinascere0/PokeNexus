@@ -20,6 +20,125 @@ REQUIRED_SPECIES = (
     "riolu lucario magikarp gyarados ralts kirlia gardevoir eevee flareon vaporeon jolteon "
     "onix steelix").split()
 
+# 规则书 §8 技能表，逐行转录：(AP, EP, 形状, 射程, 投射, 威力或 None, 属性或 None, 目标过滤)
+# "威力或 None"：伤害技能取威力（可能为负），非伤害技能为 None。
+SKILL_TABLE = {
+    "thunder_shock": (2, 1, "line", 3, "none", 1, "electric", ""),
+    "quick_attack": (1, 1, "melee", 0, "none", -1, "normal", "enemy"),
+    "ember": (2, 1, "line", 2, "none", 1, "fire", ""),
+    "smokescreen": (1, 1, "self", 0, "none", None, None, ""),
+    "water_gun": (2, 1, "line", 3, "none", 1, "water", ""),
+    "withdraw": (1, 1, "self", 0, "none", None, None, ""),
+    "vine_whip": (2, 1, "line", 2, "none", 1, "grass", ""),
+    "leech_seed": (2, 1, "target", 2, "none", None, None, "enemy"),
+    "gust": (2, 1, "line", 3, "none", 1, "flying", ""),
+    "search": (1, 1, "self", 2, "none", None, None, ""),
+    "slam": (2, 1, "blast", 1, "none", 1, "normal", ""),
+    "rest": (1, 1, "self", 0, "none", None, None, ""),
+    "lick": (2, 1, "melee", 0, "none", 1, "ghost", "enemy"),
+    "conceal": (1, 1, "self", 0, "none", None, None, ""),
+    "aura_sphere": (2, 1, "line", 3, "none", 1, "fighting", ""),
+    "detect": (1, 1, "self", 0, "none", None, None, ""),
+    "tackle": (2, 0, "melee", 0, "none", 0, "normal", "enemy"),
+    "splash": (1, 0, "self", 0, "none", None, None, ""),
+    "confusion": (2, 1, "line", 3, "none", 1, "psychic", ""),
+    "heal_pulse": (2, 1, "target", 2, "none", None, None, "ally"),
+    "help": (1, 1, "target", 2, "none", None, None, "other_ally"),
+    "rock_slide": (2, 1, "target", 2, "none", 1, "rock", "tile"),
+    "bind": (2, 1, "melee", 0, "none", 0, "normal", "enemy"),
+    "protect": (1, 1, "self", 0, "none", None, None, ""),
+    "energy_ball": (2, 1, "line", 3, "none", 1, "grass", ""),
+    "agility": (1, 1, "self", 0, "none", None, None, ""),
+    "thunderbolt": (3, 2, "line", 4, "piercing", 2, "electric", ""),
+    "flamethrower": (3, 2, "line", 3, "piercing", 2, "fire", ""),
+    "heat_wave": (3, 2, "blast", 2, "none", 1, "fire", ""),
+    "water_pulse": (2, 1, "line", 3, "none", 1, "water", ""),
+    "hydro_pump": (3, 2, "line", 4, "piercing", 2, "water", ""),
+    "synthesis": (2, 1, "self", 0, "none", None, None, ""),
+    "leaf_storm": (3, 2, "blast", 2, "none", 1, "grass", ""),
+    "wing_attack": (2, 1, "melee", 0, "none", 2, "flying", "enemy"),
+    "air_slash": (3, 2, "line", 4, "none", 2, "flying", ""),
+    "shadow_ball": (2, 1, "line", 3, "none", 2, "ghost", ""),
+    "hex": (3, 2, "target", 3, "none", 1, "ghost", "enemy"),
+    "close_combat": (3, 2, "melee", 0, "none", 3, "fighting", "enemy"),
+    "crunch": (2, 1, "melee", 0, "none", 2, "normal", "enemy"),
+    "psychic": (2, 1, "target", 3, "none", 2, "psychic", "enemy"),
+    "future_sight": (4, 3, "global", 0, "none", 2, "psychic", "enemy"),
+    "iron_tail": (3, 2, "melee", 0, "none", 3, "steel", "enemy"),
+}
+
+# 技能表"效果"列的要点：命中目标时附加的异常（status）、作用于自身的异常（self_status，一律 always）、
+# 场地与作用位置、护盾 / 回复 / EP / 移动加成的数值、推动方式、侦察（射程, 格数）、延迟（轮数, 威力）。
+SKILL_EFFECTS = {
+    "thunder_shock": {"status": "electrified"},
+    "quick_attack": {},
+    "ember": {"status": "burn"},
+    "smokescreen": {"field": "smoke", "on": "self_tile"},
+    "water_gun": {"field": "wet", "on": "hit_tile"},
+    "withdraw": {"shield": 2},
+    "vine_whip": {"status": "bind"},
+    "leech_seed": {"status": "leech", "always": True},
+    "gust": {"push": "along_ray"},
+    "search": {"scout": (2, 2)},
+    "slam": {"status": "weaken"},
+    "rest": {"heal": 3, "self_status": "sleep", "always": True},
+    "lick": {"status": "electrified"},
+    "conceal": {"field": "smoke", "on": "self_tile"},
+    "aura_sphere": {},
+    "detect": {"self_status": "protect", "always": True},
+    "tackle": {},
+    "splash": {"move_bonus": 1},
+    "confusion": {},
+    "heal_pulse": {"heal": 3, "on": "hit"},
+    "help": {"restore_ep": 1, "on": "hit"},
+    "rock_slide": {},
+    "bind": {"status": "bind"},
+    "protect": {"self_status": "protect", "always": True},
+    "energy_ball": {},
+    "agility": {"move_bonus": 2},
+    "thunderbolt": {"status": "electrified"},
+    "flamethrower": {"status": "burn", "field": "fire", "on": "ray_end"},
+    "heat_wave": {"status": "burn"},
+    "water_pulse": {"push": "away_from_caster", "field": "wet", "on": "hit_tile"},
+    "hydro_pump": {"field": "wet", "on": "hit_tile"},
+    "synthesis": {"heal": 4},
+    "leaf_storm": {"status": "bind"},
+    "wing_attack": {},
+    "air_slash": {"push": "along_ray"},
+    "shadow_ball": {},
+    "hex": {"bonus_if_target_statused": 2},
+    "close_combat": {"self_status": "weaken", "always": True},
+    "crunch": {},
+    "psychic": {"push": "away_from_caster"},
+    "future_sight": {"delayed": (1, 2)},
+    "iron_tail": {},
+}
+
+
+def _effect_signature(skill):
+    sig = {}
+    for eff in skill.effects:
+        op = eff["op"]
+        if op == "status":
+            sig["self_status" if eff.get("on") == "self" else "status"] = eff["kind"]
+            if eff["condition"] == "always":
+                sig["always"] = True
+        elif op == "field":
+            sig["field"], sig["on"] = eff["kind"], eff["on"]
+        elif op == "push":
+            sig["push"] = eff["mode"]
+        elif op == "scout":
+            sig["scout"] = (eff["range"], eff["max_targets"])
+        elif op == "delayed_damage":
+            sig["delayed"] = (eff["delay_rounds"], eff["power"])
+        elif op in ("heal", "shield", "restore_ep", "move_bonus"):
+            sig[op] = eff["amount"]
+            if eff.get("on") == "hit":
+                sig["on"] = "hit"
+        if "bonus_if_target_statused" in eff:
+            sig["bonus_if_target_statused"] = eff["bonus_if_target_statused"]
+    return sig
+
 
 def _mutated(filename, mutate):
     """复制一份数据目录，改一个文件后返回新的 DataRegistry 构造调用（应抛 DataError）。"""
@@ -124,6 +243,23 @@ class TestDataLoads(unittest.TestCase):
         self.assertEqual(reg.skills["tackle"].ep, 0)
         self.assertEqual(reg.skills["splash"].ep, 0)
 
+    def test_T39_entire_skill_table_matches_the_rulebook(self):
+        """规则书 §8 技能表 42 行逐行核对（第二份独立转录，与 JSON 数据比对）。"""
+        reg = self.reg
+        self.assertEqual(sorted(reg.skills), sorted(SKILL_TABLE))
+        for sid, row in sorted(SKILL_TABLE.items()):
+            sk = reg.skills[sid]
+            power = None if row[5] is None else sk.damage_power
+            actual = (sk.ap, sk.ep, sk.shape.name.lower(), sk.range, sk.projectile.name.lower(), power)
+            if sk.element is not None or row[6] is not None:
+                actual += (sk.element.name.lower(),)          # 注意 NORMAL == 0：不能用真值判断
+            actual += (sk.target_filter,)
+            expected = row[:6] + ((row[6],) if row[6] is not None else ()) + (row[7],)
+            self.assertEqual(actual, expected, sid)
+        self.assertEqual(sorted(reg.skills), sorted(SKILL_EFFECTS))          # 效果列没有漏掉的技能
+        for sid, expected in sorted(SKILL_EFFECTS.items()):
+            self.assertEqual(_effect_signature(reg.skills[sid]), expected, sid)
+
     def test_T39_cards(self):
         reg = self.reg
         counts = dict((cid, c.count) for cid, c in reg.cards.items())
@@ -171,8 +307,8 @@ class TestDataLoads(unittest.TestCase):
         self.assertEqual(rs.status_duration(StatusKind.BIND), 1)
         self.assertEqual((rs.ep_initial, rs.ep_max, rs.ep_recovery), (2, 3, 1))
         self.assertEqual((rs.hand_limit, rs.hand_initial, rs.max_rounds), (6, 3, 12))
-        self.assertEqual(rs.field_duration_for("smoke"), "round_end")
-        self.assertEqual(rs.field_duration_for("wet"), 2)
+        # 局部场地默认持续 2 次轮末（含烟幕/隐匿的烟雾）；只有烟雾弹卡牌的烟雾到本轮末
+        self.assertEqual((rs.field_duration, rs.field_smoke_bomb), (2, "round_end"))
 
     def test_T39_fusion_requirements(self):
         reg = self.reg
@@ -225,6 +361,23 @@ class TestDataRejection(unittest.TestCase):
 
     def test_unknown_effect_op(self):
         self.assertRejected("skills.json", lambda raw: raw["skills"][0]["effects"].append({"op": "teleport"}))
+
+    def test_effect_without_target_is_rejected(self):
+        # 作用对象不是由 op 自己决定的效果，漏写 on 会在结算时被静默跳过（跃起/高速移动曾因此完全不生效）
+        def drop_on(raw):
+            skill = next(s for s in raw["skills"] if s["id"] == "agility")
+            del skill["effects"][0]["on"]
+
+        self.assertRejected("skills.json", drop_on)
+
+    def test_damage_effect_may_omit_target_and_defaults_to_hit(self):
+        # 规则书技能表里伤害与推动总是作用于命中的目标：数据省略 on，加载时补成 hit
+        raw = json.loads((default_data_dir() / "skills.json").read_text(encoding="utf-8"))
+        source = next(sk for sk in raw["skills"] if sk["id"] == "thunder_shock")
+        self.assertNotIn("on", source["effects"][0])
+        reg = DataRegistry.load()
+        self.assertEqual(reg.skills["thunder_shock"].effects[0]["on"], "hit")
+        self.assertEqual(reg.skills["gust"].effects[1]["on"], "hit")            # 推动同理
 
     def test_skill_element_not_in_chart(self):
         self.assertRejected("skills.json", lambda raw: raw["skills"][0].update(element="dark"))

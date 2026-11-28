@@ -7,6 +7,7 @@ from ..constants import manhattan, neighbors
 from ..data.registry import DataRegistry
 from ..enums import ActionKind
 from .costs import compute_cost
+from .validator_combat import validate_basic_attack, validate_skill
 from .viewutil import check_path, move_budget, own_unit, scout_range, scout_target_problem
 
 
@@ -88,7 +89,16 @@ def validate_action(view: Dict[str, Any], rules: DataRegistry, action: GameActio
     position = unit["position"]
     target = action.target_tile
     preview = {}  # type: Dict[str, Any]
-    if kind == ActionKind.MOVE:
+    if kind == ActionKind.BASIC_ATTACK:
+        problem, preview = validate_basic_attack(view, rules, unit, action)
+        if problem:
+            return ValidationResult.reject(problem)
+    elif kind == ActionKind.SKILL:
+        problem, skill_cost, preview = validate_skill(view, rules, unit, action)
+        if problem:
+            return ValidationResult.reject(problem)
+        cost = skill_cost if skill_cost is not None else cost
+    elif kind == ActionKind.MOVE:
         if not unit["can_move"]:
             return ValidationResult.reject("STATUS_BLOCKS_ACTION")
         budget = move_budget(view, unit)

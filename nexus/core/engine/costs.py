@@ -42,7 +42,10 @@ def compute_cost(view: Dict[str, Any], rules: DataRegistry, action_kind: ActionK
     rs = rules.ruleset
     cost = Cost()
     is_skill = action_kind == ActionKind.SKILL
-    cost.base_ap = int(skill["ap"]) if (is_skill and skill is not None) else rs.cost(action_kind)
+    if is_skill:
+        cost.base_ap = int(skill["ap"]) if skill is not None else 0     # 技能费用写在技能数据里
+    else:
+        cost.base_ap = rs.cost(action_kind)
     if counted is None:
         counted = action_kind in FATIGUE_KINDS
     cost.counts_fatigue = counted
@@ -60,9 +63,9 @@ def compute_cost(view: Dict[str, Any], rules: DataRegistry, action_kind: ActionK
         cost.ap = 1
     base_ep = int(skill["ep"]) if (is_skill and skill is not None) else 0
     if is_skill:
-        if augment_fresh(view, "little_giant") and int(unit["stage"]) == 0:
+        if unit is not None and augment_fresh(view, "little_giant") and int(unit["stage"]) == 0:
             cost.ep_discounts.append("little_giant")
-        if augment_fresh(view, "energy_surge") and bool(skill["is_damage"]):
+        if skill is not None and augment_fresh(view, "energy_surge") and bool(skill["is_damage"]):
             cost.ep_discounts.append("energy_surge")
         ep = base_ep - len(cost.ep_discounts)
         if any(s["kind"] == "electrified" for s in unit["statuses"]):

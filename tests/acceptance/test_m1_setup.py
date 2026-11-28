@@ -1,10 +1,8 @@
 """M1 验收（建局）：T01 固定 seed、T02 蛇形选秀、T03 千 seed 部署。"""
 
-import json
 import unittest
 
-from nexus.core.constants import manhattan, tile_name, tile_y
-from nexus.core.data.registry import DataRegistry
+from nexus.core.constants import manhattan, tile_y
 from nexus.core.engine import setup, setup_layout
 from nexus.core.engine.rules_engine import RulesEngine
 from nexus.core.engine.serialization import state_hash

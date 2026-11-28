@@ -5,16 +5,16 @@
 尚未实现的行动不注册——引擎对未注册的种类返回 NOT_IMPLEMENTED。
 """
 
-from typing import Any, Callable, Dict, List
+from typing import Callable, Dict, List
 
 from ..actions import GameAction, ValidationResult
 from ..constants import neighbors
-from ..enums import ActionKind, ContentKind, IntelLevel, UnitLife
+from ..enums import ActionKind, ContentKind, UnitLife
 from ..events import Ev
 from ..model_game import DeploySubmission, GameState
 from ..model_units import UnitState
-from ..systems import cards, growth, intel, visibility
-from .context import RuleContext, RuleError
+from ..systems import cards, combat, growth, intel, visibility
+from .context import RuleContext
 from .setup import apply_draft_pick
 from .setup_layout import finish_deploy
 
@@ -110,6 +110,8 @@ def _move_along(ctx: RuleContext, action: GameAction) -> None:
         travelled.append(step)
         if any(hook(ctx, unit, step) for hook in MOVE_HOOKS) or unit.is_defeated:
             break
+    if unit.is_defeated:
+        return                                   # 途中被击倒：击倒事件已经说明了结果，没有"移动到"
     ctx.emit(Ev.MOVED, unit_id=unit.id, path=travelled, destination=unit.position)
 
 
@@ -132,18 +134,7 @@ def _scout(ctx: RuleContext, action: GameAction, _v: ValidationResult) -> None:
     tile = action.target_tile
     assert tile is not None
     ctx.source_unit_id = unit.id
-    content = state.tiles[tile]
-    result = None  # type: Any
-    if content.content_kind != ContentKind.NONE:
-        result = intel.raise_tile_intel(state, ctx.actor, tile)
-    else:
-        seen = state.unit_at(tile)
-        if seen is not None and seen.owner != ctx.actor:
-            result = intel.raise_unit_intel(state, ctx.actor, seen)
-            result["tile"] = tile
-    if result is None:
-        result = {"tile": tile, "level": None, "changed": False, "clue": None}
-    ctx.emit(Ev.SCOUTED, unit_id=unit.id, **result)
+    ctx.emit(Ev.SCOUTED, unit_id=unit.id, **intel.scout_tile(state, ctx.actor, tile))
 
 
 def explore_tile(ctx: RuleContext, unit: UnitState, tile: int) -> None:
@@ -168,6 +159,16 @@ def _awaken(ctx: RuleContext, action: GameAction, _v: ValidationResult) -> None:
     partner = state.units[state.tiles[target].content_payload]  # type: ignore[index]
     awaken(ctx, partner)
     growth.note_partner_found(ctx, unit, partner)
+
+
+@register(ActionKind.BASIC_ATTACK)
+def _basic_attack(ctx: RuleContext, action: GameAction, _v: ValidationResult) -> None:
+    combat.basic_attack(ctx, action)
+
+
+@register(ActionKind.SKILL)
+def _skill(ctx: RuleContext, action: GameAction, _v: ValidationResult) -> None:
+    combat.cast_skill(ctx, action)
 
 
 @register(ActionKind.DRAW)

@@ -92,7 +92,7 @@
     "taunt": 1, "weaken": 2, "mark": 2, "leech": 2, "protect": 1
   },
   "weather": {"duration": 2},
-  "field": {"duration": 2, "smoke": "round_end"},
+  "field": {"duration": 2, "smoke_bomb": "round_end"},
 
   "counter": {"power": -1, "ep": 1},
   "intercept": {"ep": 1, "min_arm": 1},

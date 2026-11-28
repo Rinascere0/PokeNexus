@@ -44,14 +44,18 @@ PokeNexus/
 │  │  ├─ systems/
 │  │  │  ├─ board.py             # 地形通行、视线、可达搜索、推动方向
 │  │  │  ├─ visibility.py  intel.py
-│  │  │  └─ growth.py  cards.py  # 目前只有发现奖励与抽牌，M3 补全
+│  │  │  ├─ targeting.py         # 目标解析：六种形状 → 命中快照
+│  │  │  ├─ combat.py  combat_pipeline.py  combat_effects.py  combat_delayed.py   # 战斗流水线
+│  │  │  ├─ damage.py  status.py  reaction.py  environment.py   # 伤害与击倒、异常、反应、天气与场地
+│  │  │  └─ growth.py  cards.py  # 目前只有发现奖励与击倒奖励、抽牌，M3 补全
 │  │  ├─ engine/
 │  │  │  ├─ context.py           # RuleContext、RuleError、RuleOverflow
 │  │  │  ├─ setup.py  setup_layout.py
-│  │  │  ├─ costs.py  viewutil.py  validator.py  validator_rules.py  candidates.py
-│  │  │  ├─ handlers.py  explore.py
+│  │  │  ├─ costs.py  viewutil.py  validator.py  validator_rules.py  validator_combat.py
+│  │  │  ├─ candidates.py  candidates_combat.py
+│  │  │  ├─ handlers.py  explore.py  wiring.py       # wiring：把子系统挂到引擎钩子上
 │  │  │  ├─ projection.py  projection_units.py  projection_setup.py
-│  │  │  ├─ render.py            # GameEvent → 各观看者的 ViewerEvent
+│  │  │  ├─ render.py  render_combat.py  render_effects.py  render_util.py   # GameEvent → 各观看者的 ViewerEvent
 │  │  │  ├─ round_system.py  invariants.py
 │  │  │  ├─ codec.py             # 按类型注解生成的 encode / clone（比通用递归快 5 倍）
 │  │  │  ├─ serialization.py     # 编解码、state_hash
@@ -77,6 +81,8 @@ PokeNexus/
 ├─ tools/
 │  ├─ build_assets.py             # 从素材库抽取需要的图到 assets/
 │  ├─ validate_data.py            # 独立的数据校验 CLI
+│  ├─ lint_source.py             # 源码卫生检查：未使用的导入、文件尾残留、枚举假值判断
+│  ├─ random_smoke.py            # 随机整局冒烟 + 逐事件可见性检查
 │  ├─ ai_batch.py                 # 无界面批量对局 → CSV
 │  └─ replay_cli.py               # 命令行回放校验
 ├─ assets/                        # 由 build_assets.py 生成，纳入版本管理（体积小）

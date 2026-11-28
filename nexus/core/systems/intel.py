@@ -200,6 +200,64 @@ def raise_tile_intel(state: GameState, player_id: int, tile: int) -> Dict[str, A
     return result
 
 
+def scout_tile(state: GameState, player_id: int, tile: int) -> Dict[str, Any]:
+    """侦察一个格（规则书 §3.1）：暗格或可疑格提升一级；已清理且无隐藏单位则"无反应"。"""
+    content = state.tiles[tile]
+    if content.content_kind != ContentKind.NONE:
+        return raise_tile_intel(state, player_id, tile)
+    seen = state.unit_at(tile)
+    if seen is not None and seen.owner != player_id:
+        result = raise_unit_intel(state, player_id, seen)
+        result["tile"] = tile
+        return result
+    return {"tile": tile, "level": None, "changed": False, "clue": None}
+
+
+def locate_unit(state: GameState, player_id: int, unit: UnitState) -> UnitIntel:
+    """让某玩家**定位**某个敌方单位：至少 L2（属性/定位），并记下它此刻的位置。不揭示身份。"""
+    intel = get_unit_intel(state, player_id, unit)
+    if intel.level < IntelLevel.L2:
+        intel.level = IntelLevel.L2
+    intel.last_position = unit.position
+    intel.last_seen_revision = state.revision
+    return intel
+
+
+def _snapshot_tile(player: PlayerState, state: GameState, tile: int, content) -> IntelRecord:
+    record = get_tile_record(player, tile)
+    record.level = IntelLevel.L3
+    record.content_kind = content.content_kind
+    record.content_payload = content.content_payload
+    record.observed_revision = state.revision
+    record.clue = tile_clue(state, tile)
+    return record
+
+
+def note_own_dormant(state: GameState, player_id: int, tile: int) -> None:
+    """强袭打到自己未定位的休眠伙伴：伙伴从此已定位，格记录为其真值。"""
+    content = state.tiles[tile]
+    record = _snapshot_tile(state.players[player_id], state, tile, content)
+    record.content_kind = ContentKind.DORMANT_UNIT
+    state.units[content.content_payload].located = True  # type: ignore[index]
+
+
+def note_tile_hit(state: GameState, player_id: int, tile: int) -> None:
+    """玩家的攻击命中了一个未清理格：他从此确知这一格里有什么（裂隙），或它已被清空。"""
+    content = state.tiles[tile]
+    player = state.players[player_id]
+    if content.content_kind == ContentKind.NONE:
+        record = get_tile_record(player, tile)
+        record.level = IntelLevel.L3
+        record.content_kind = None
+        record.content_payload = None
+        record.trap_type = None
+        record.unit_token = None
+        record.observed_revision = state.revision
+        record.clue = tile_clue(state, tile)
+    else:
+        _snapshot_tile(player, state, tile, content)
+
+
 def known_unit_level(state: GameState, player_id: int, unit_id: int) -> Optional[IntelLevel]:
     intel = state.players[player_id].unit_intel.get(unit_id)
     return None if intel is None else intel.level

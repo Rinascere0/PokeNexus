@@ -12,33 +12,19 @@ from ..data.registry import DataRegistry
 from ..events import Ev, GameEvent, ViewerEvent
 from ..model_game import GameState
 from ..systems import intel as intel_mod
+from .render_combat import RULES as _COMBAT_RULES
+from .render_effects import RULES as _EFFECT_RULES
+from .render_util import ROLE_TEXT as _ROLE_TEXT
+from .render_util import pick
+from .render_util import player_name as _player_name
+from .render_util import sees as _sees
+from .render_util import unit_label
 
 _DIRECTION_TEXT = ("上方", "左边", "右边", "下方")
-_ROLE_TEXT = {"speed": "速度", "attack": "攻击", "defense": "防御", "balanced": "均衡",
-              "technique": "技巧", "support": "支援"}
 
-
-def _player_name(player: int) -> str:
-    return ("蓝方", "红方")[player]
-
-
-def unit_label(state: GameState, registry: DataRegistry, viewer: int, unit_id: int) -> str:
-    """观看者眼中某单位的名字：己方用真名；敌方用令牌，身份已知时附真名。"""
-    unit = state.units[unit_id]
-    species = registry.species[unit.species_id].name
-    if unit.owner == viewer:
-        where = tile_name(unit.position) if unit.position is not None else "未出场"
-        return "%s（%s）" % (species, where)
-    record = state.players[viewer].unit_intel.get(unit_id)
-    token = state.players[viewer].token_by_unit.get(unit_id, "?")
-    if record is not None and record.species_known:
-        return "%s%s" % (species, token)
-    return "敌方%s" % token
-
-
-def _sees(state: GameState, viewer: int, unit_id: int) -> bool:
-    record = state.players[viewer].unit_intel.get(unit_id)
-    return record is not None and record.current_visible
+#: 战斗、状态、环境、成长类事件的渲染规则（各自模块的规则表合并而成）
+_DETAIL_RULES = dict(_COMBAT_RULES)
+_DETAIL_RULES.update(_EFFECT_RULES)
 
 
 def _render(state: GameState, registry: DataRegistry, viewer: int, ev: GameEvent) -> Optional[ViewerEvent]:
@@ -56,6 +42,8 @@ def _render(state: GameState, registry: DataRegistry, viewer: int, ev: GameEvent
         return ViewerEvent(kind, text, dict(data), rev)
     if kind == Ev.MOVED:
         unit_id = data["unit_id"]
+        if data.get("destination") is None:
+            return None                          # 没有终点（例如途中被击倒）：无可播报
         if state.units[unit_id].owner == viewer:
             return ViewerEvent(kind, "%s 移动到 %s" % (registry.species[state.units[unit_id].species_id].name,
                                                         tile_name(data["destination"])), dict(data), rev)
@@ -68,7 +56,9 @@ def _render(state: GameState, registry: DataRegistry, viewer: int, ev: GameEvent
     if kind == Ev.MOVE_STOPPED:
         if state.units[data["unit_id"]].owner != viewer:
             return None
-        return ViewerEvent(kind, "移动被打断，探索未能进行", dict(data), rev)
+        text = ("目标格已在移动途中清理，无需探索" if data.get("reason") == "explore_target_already_cleared"
+                else "移动被打断，探索未能进行")
+        return ViewerEvent(kind, text, dict(data), rev)
     if kind == Ev.COLLISION_REVEALED:
         return ViewerEvent(kind, "%s 在 %s 撞见了 %s" % (
             unit_label(state, registry, viewer, data["unit_id"]), tile_name(data["tile"]),
@@ -96,15 +86,21 @@ def _render(state: GameState, registry: DataRegistry, viewer: int, ev: GameEvent
         }
         return ViewerEvent(kind, texts[kind](), dict(data), rev)
     if kind == Ev.UNIT_AWAKENED:
+        forced = bool(data.get("forced"))
         if state.units[data["unit_id"]].owner != viewer:
+            # 自己的攻击打醒了敌方休眠单位：得到真实结果，但只以对方令牌相称
+            if forced and mine:
+                return ViewerEvent(kind, "%s 被击后惊醒，进入激活状态" % unit_label(
+                    state, registry, viewer, data["unit_id"]), pick(data, "unit_id", "tile"), rev)
             return None
+        if forced:
+            return ViewerEvent(kind, "%s 被攻击后惊醒，自动激活" % unit_label(
+                state, registry, viewer, data["unit_id"]), dict(data), rev)
         return ViewerEvent(kind, "%s 苏醒了" % unit_label(state, registry, viewer, data["unit_id"]),
                            dict(data), rev)
-    if kind == Ev.EP_RESTORED:
-        if state.units[data["unit_id"]].owner != viewer:
-            return None
-        return ViewerEvent(kind, "%s 恢复了 %d EP" % (unit_label(state, registry, viewer, data["unit_id"]),
-                                                      data["amount"]), dict(data), rev)
+    rule = _DETAIL_RULES.get(kind)
+    if rule is not None:
+        return rule(state, registry, viewer, ev)
     return ViewerEvent(kind, kind, dict(data), rev)
 
 
@@ -168,20 +164,21 @@ def _explore_text(state: GameState, registry: DataRegistry, viewer: int, ev: Gam
     return ""
 
 
-def _sightings(state: GameState, registry: DataRegistry, viewer: int,
-               before: Dict[int, bool]) -> List[ViewerEvent]:
-    """对比事务前后的可见性，合成"发现 / 失去踪影"事件。"""
+def _sightings(state: GameState, registry: DataRegistry, viewer: int, before: Dict[int, bool],
+               seen_now: bool) -> List[ViewerEvent]:
+    """对比事务前后的可见性，合成"发现 / 失去踪影"事件。``seen_now`` 选择其中一种。"""
     out = []  # type: List[ViewerEvent]
     player = state.players[viewer]
     for unit_id in sorted(player.unit_intel):
         record = player.unit_intel[unit_id]
         was = before.get(unit_id, False)
-        if record.current_visible and not was and record.last_position is not None:
+        now = record.current_visible
+        if seen_now and now and not was and record.last_position is not None:
             out.append(ViewerEvent("unit_seen", "发现 %s 出现在 %s" % (
                 unit_label(state, registry, viewer, unit_id), tile_name(record.last_position)),
                 {"unit_token": player.token_by_unit.get(unit_id), "position": record.last_position},
                 state.revision))
-        elif was and not record.current_visible and record.last_position is not None:
+        elif not seen_now and was and not now and record.last_position is not None:
             out.append(ViewerEvent("unit_lost", "%s 在 %s 处失去踪影" % (
                 unit_label(state, registry, viewer, unit_id), tile_name(record.last_position)),
                 {"unit_token": player.token_by_unit.get(unit_id), "last_position": record.last_position},
@@ -191,11 +188,14 @@ def _sightings(state: GameState, registry: DataRegistry, viewer: int,
 
 def render_events(state: GameState, registry: DataRegistry, viewer: int,
                   before: List[Dict[int, bool]], events: List[GameEvent]) -> List[ViewerEvent]:
-    """把一组真值事件渲染成某个观看者的 ViewerEvent 列表。"""
+    """把一组真值事件渲染成某个观看者的 ViewerEvent 列表。
+
+    "发现"排在最前（后面的事件会以它的令牌相称），"失去踪影"排在最后。
+    """
     out = []  # type: List[ViewerEvent]
     for ev in events:
         rendered = _render(state, registry, viewer, ev)
         if rendered is not None and rendered.text != "":
             out.append(rendered)
-    out.extend(_sightings(state, registry, viewer, before[viewer]))
-    return out
+    return _sightings(state, registry, viewer, before[viewer], True) + out + \
+        _sightings(state, registry, viewer, before[viewer], False)

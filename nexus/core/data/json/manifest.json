@@ -4,10 +4,10 @@
     "cards.json": "ad8166a1d8127cacffa4f0a2f570bb8ba57cf842f3a61eb3500d44fa589730eb",
     "fusions.json": "677f26123e6ed57f993132cd9121ed085b24f9482c4d4fc50e44bedfc196e10e",
     "map_standard.json": "9e195818a5c73f80e3c292e674ee2ff0c1d314fe71e31bb0958eb422824478f7",
-    "ruleset.json": "1c47a117c35e02c3385850aa249535fba29a2ab300d002906d22a5ff7ab50057",
-    "skills.json": "c14b68573ee1c0388bca12f436f56cb592ab2915f833b0e549ba35f346aeaaa5",
+    "ruleset.json": "461537cfa3c0fcda29bc887d229c08df791ac89af247ea846811df37149d4b43",
+    "skills.json": "caa1c5b2446bc6736cc898b4d03c4b8668df66800817bb1fbafe194cc398924c",
     "species.json": "33afeeb0678ca2e8c3519bf2e89d7e8e2dd4d914f9eeca4826c7b9ae3f541b16",
     "type_chart.json": "ca42b5af1488503a5fe8de6c9ad931d391500c1a850f38be7410a7a0c18dedd4"
   },
-  "ruleset_hash": "f405969b4b1aa0686e2f8903260f366d58c50556fb382476c1d5a04d491f2204"
+  "ruleset_hash": "1f43e4cba92bd5724f33ed7cabb99decac859c873c96dd3a87aed30f40256b3b"
 }

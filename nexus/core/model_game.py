@@ -28,6 +28,8 @@ class PlayerStats(object):
     damage_taken: int = 0
     heals: int = 0
     intercepts: int = 0
+    kills: int = 0
+    counters: int = 0
     ai_commands_this_round: int = 0
 
     def note(self, key: str, amount: int = 1) -> None:

@@ -8,7 +8,7 @@
 输出只含基础类型、dict、list，可直接 json.dumps；T09 比较的就是这个序列化结果。
 """
 
-from typing import Any, Dict
+from typing import Any, Dict, List
 
 from ..constants import TILE_COUNT
 from ..data.registry import DataRegistry
@@ -88,6 +88,24 @@ def _result(state: GameState) -> Dict[str, Any]:
             "reason": result.reason, "vp": [dict(sorted(v.items())) for v in result.vp]}
 
 
+def _delayed(state: GameState, viewer: int) -> List[Dict[str, Any]]:
+    """与观看者有关的预知未来记录（施法者或目标属于观看者）。己方单位给 ID，敌方单位给令牌。"""
+    me = state.players[viewer]
+    out = []  # type: List[Dict[str, Any]]
+    for entry in state.delayed:
+        caster_own = state.units[entry.caster_id].owner == viewer
+        target_own = state.units[entry.target_unit_id].owner == viewer
+        if not (caster_own or target_own):
+            continue
+        out.append({
+            "caster": entry.caster_id if caster_own else me.token_by_unit.get(entry.caster_id),
+            "target": entry.target_unit_id if target_own else me.token_by_unit.get(entry.target_unit_id),
+            "target_is_own": target_own, "tile": entry.target_tile,
+            "skill_id": entry.skill_id, "due_round": entry.due_round,
+        })
+    return out
+
+
 def build_view(state: GameState, registry: DataRegistry, viewer: int) -> Dict[str, Any]:
     me = state.players[viewer]
     foe = state.players[1 - viewer]
@@ -103,7 +121,8 @@ def build_view(state: GameState, registry: DataRegistry, viewer: int) -> Dict[st
         "cards": {"deck_count": len(state.deck),
                   "discard": [state.card_defs[c] for c in state.discard]},
         "world": {"weather": state.weather.name.lower(),
-                  "weather_remaining": state.weather_remaining},
+                  "weather_remaining": state.weather_remaining,
+                  "delayed": _delayed(state, viewer)},
         "draft": draft_view(state, registry, viewer) if state.phase == Phase.DRAFT else None,
         "deploy": deploy_view(state, registry, viewer) if state.phase == Phase.DEPLOY else None,
         "augment": None,

@@ -2,7 +2,7 @@
 
 from typing import Any, Dict, List, Optional
 
-from ..constants import manhattan, neighbors
+from ..constants import neighbors
 from ..data.registry import DataRegistry
 from ..enums import FieldKind, MovementType, Terrain
 from .costs import augment_fresh

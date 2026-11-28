@@ -43,6 +43,9 @@ ACTION_NAMES = {
 PLAYER_NAMES = ("蓝方", "红方")
 _AUTO_PHASES = (Phase.ROUND_START, Phase.ROUND_END)
 
+from .wiring import install as _install_hooks  # noqa: E402  (放在后面：wiring 依赖上面已导入的模块)
+_install_hooks()
+
 
 class RulesEngine(object):
     MAX_AUTO_TRANSACTIONS = 64   # 自动阶段的安全上限（12 轮远用不到）

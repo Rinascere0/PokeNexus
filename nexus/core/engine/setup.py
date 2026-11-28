@@ -6,12 +6,12 @@ RNG 消耗顺序（固定）：
 3. 双方部署提交后：自动布局（见 ``try_layout``）
 """
 
-from typing import Any, Dict, List, Optional, Tuple
+from typing import List
 
-from ..constants import TILE_COUNT, manhattan, tile_y
+from ..constants import TILE_COUNT, tile_y
 from ..data.registry import DataRegistry
-from ..enums import ActionKind, ContentKind, PartnerKind, Phase, UnitLife
-from ..model_game import DeploySubmission, DraftSlot, GameState, PlayerState
+from ..enums import ContentKind, Phase, UnitLife
+from ..model_game import DraftSlot, GameState, PlayerState
 from ..model_units import TileState, UnitState
 from ..rng import Rng
 from ..systems import board

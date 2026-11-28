@@ -3,7 +3,7 @@
 每个函数在数据不合法时抛 ``DataError``，消息指明出错的文件与字段。
 """
 
-from typing import Any, Dict, Iterable, List, Optional, Tuple
+from typing import Any, Dict, Iterable, Optional
 
 from ..enums import ActionKind, ElementType, FieldKind, Projectile, SkillShape, StatusKind
 from .defs import (
@@ -18,6 +18,8 @@ from .defs import (
 from .ruleset import DataError, Ruleset
 
 TARGET_FILTERS = ("", "enemy", "ally", "other_ally", "tile", "any_tile")
+#: 作用对象由 op 自身决定、因此数据里不写 on 的效果（伤害与推动省略 on 时默认 hit，见 _DEFAULT_ON）
+OP_WITHOUT_ON = ("scout", "delayed_damage")
 
 
 def check(cond: bool, message: str) -> None:
@@ -95,6 +97,9 @@ def validate_effects(effects: Any, where: str) -> None:
             check(param in eff, "%s 缺少必填参数 %r" % (ew, param))
         if "on" in eff:
             check(eff["on"] in EFFECT_TARGETS, "%s.on 非法：%r" % (ew, eff["on"]))
+        else:
+            # 只有按自身规则选取目标的 op 可以不写 on；其余效果漏写 on 会在结算时被静默跳过
+            check(op in OP_WITHOUT_ON or op in _DEFAULT_ON, "%s 缺少 on（效果作用对象）" % ew)
         if "condition" in eff:
             check(eff["condition"] in EFFECT_CONDITIONS, "%s.condition 非法：%r" % (ew, eff["condition"]))
         if "duration" in eff:
@@ -118,6 +123,19 @@ def validate_effects(effects: Any, where: str) -> None:
 
 
 # ---------------------------------------------------------------------------- 技能
+
+#: 省略 on 时的默认作用对象（规则书技能表里伤害与推动总是作用于命中的目标）
+_DEFAULT_ON = {"damage": "hit", "fixed_damage": "hit", "push": "hit"}
+
+
+def normalize_effect(eff: Dict[str, Any]) -> Dict[str, Any]:
+    """补全效果的默认字段，返回新的 dict（不改动原始 JSON）。"""
+    out = dict(eff)
+    default = _DEFAULT_ON.get(str(eff.get("op")))
+    if default is not None:
+        out.setdefault("on", default)
+    return out
+
 
 def parse_skills(raw: Dict[str, Any], type_chart: TypeChart) -> Dict[str, SkillDef]:
     check(isinstance(raw, dict) and isinstance(raw.get("skills"), list), "skills.json 需要 skills 数组")
@@ -164,7 +182,7 @@ def parse_skills(raw: Dict[str, Any], type_chart: TypeChart) -> Dict[str, SkillD
         flags = item.get("flags", {})
         check(isinstance(flags, dict) and set(flags) <= set(SKILL_FLAGS), w + ".flags 非法")
         validate_effects(item.get("effects"), w)
-        effects = tuple(dict(eff) for eff in item["effects"])  # type: ignore[index]
+        effects = tuple(normalize_effect(eff) for eff in item["effects"])  # type: ignore[index]
         skills[sid] = SkillDef(
             id=sid, name=item["name"], ap=ap, ep=ep, element=element, shape=shape,
             effects=effects, range=rng, projectile=projectile, allow_unknown=allow_unknown,

@@ -17,7 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from nexus.core.data.registry import FILES, DataRegistry, canonical_json, default_data_dir  # noqa: E402
+from nexus.core.data.registry import FILES, DataRegistry, canonical_json  # noqa: E402
 from nexus.core.data.ruleset import DataError  # noqa: E402
 
 MANIFEST_NAME = "manifest.json"

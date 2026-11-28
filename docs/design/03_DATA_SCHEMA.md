@@ -101,10 +101,13 @@
  "target":{"shape":"line","range":4,"projectile":"piercing","allow_unknown":true},
  "effects":[
    {"op":"damage","power":2},
-   {"op":"status","kind":"electrified","duration":2,"on":"hit","condition":"positive_hp_damage"}]}
+   {"op":"status","kind":"electrified","on":"hit","condition":"positive_hp_damage"}]}
 ```
 
-**效果 op 全集**（`effects.py` 中每个 op 一个函数；未知 op 在数据校验时即报错）：
+**效果 op 全集**（由 `systems/combat_pipeline.py` 与 `combat_effects.py` 解释执行；未知 op 在数据校验时即报错）。
+除 `scout`、`delayed_damage`（作用对象由 op 自己决定）外，每个效果都必须写明作用对象 `on`；
+`damage`、`fixed_damage`、`push` 可以省略，加载时默认 `hit`。其余效果漏写 `on` 会在加载时报错——
+漏写的效果在结算时会被静默跳过，这类缺陷 M2 期间真实出现过：
 
 | op | 参数 | 说明 |
 |---|---|---|
@@ -113,16 +116,20 @@
 | `heal` | `amount`、`on: self \| hit` | 回复，截断上限 |
 | `restore_ep` | `amount`、`on: self \| hit` | 恢复 EP，截断上限 |
 | `shield` | `amount`、`on` | 护盾，上限 3 |
-| `status` | `kind`、`duration`、`on`、`condition: always \| positive_hp_damage` | 异常，同名刷新时长 |
+| `status` | `kind`、`on`、`condition: always \| positive_hp_damage` | 异常，同名刷新时长；持续几次轮末取自 `ruleset.status` |
 | `push` | `distance`、`mode: along_ray \| away_from_caster` | 推动，只能到相邻合法空格 |
-| `field` | `kind`、`duration`（轮末次数，`"round_end"` 表示本轮末）、`on: hit_tile \| self_tile` | 创建/替换局部场地 |
-| `clear_field` | `kind`、`on: hit_tile \| all` | 清除场地 |
-| `scout` | `range`、`max_targets`、`levels` | 侦察 |
-| `move_bonus` | `amount`、`scope: next_move_this_round` | 移动加成 |
-| `delayed_damage` | `delay_rounds`、`power` | 延迟结算 |
-| `conditional` | `if`、`then` | 预留，当前只有 `target_has_status` 一种条件 |
+| `field` | `kind`、`on: hit_tile \| self_tile \| ray_end` | 创建/替换局部场地；持续几次轮末取自 `ruleset.field` |
+| `clear_field` | `kind`、`on` | 清除场地（标准数据未使用） |
+| `scout` | `range`、`max_targets`、`levels` | 侦察（搜索技能：目标格由命令的 `payload.scout_tiles` 给出） |
+| `move_bonus` | `amount`、`scope: next_move_this_round`、`on: self` | 移动加成 |
+| `delayed_damage` | `delay_rounds`、`power` | 延迟结算（目标取自命中快照） |
 
-技能标志位：`no_counter`（电光一闪）、`allow_unknown_target`（直线类与岩崩）、`counts_as_damage_action`（含 `damage`/`delayed_damage` 的技能）。**"伤害技能"**的定义：含 `damage` 或 `delayed_damage` op 的技能（基础攻击不算）。
+`conditional` 之类的条件分支**不是**受支持的 op：数据里出现即校验失败。规则书里唯一的条件威力
+（祸不单行"目标有异常时额外 +2"）用 `damage` 的 `bonus_if_target_statused` 表达。
+
+技能标志位：`flags.no_counter`（电光一闪）。直线技能的 `target.allow_unknown` 恒为 `true`（可以指向未知格）；
+岩崩用 `shape: target` + `filter: tile` 表达"距离 2 的任意格"。是否计入伤害行动次数由定义派生：
+**"伤害技能"** = 含 `damage` 或 `delayed_damage` op 的技能（基础攻击不算）。
 
 ## 4. 卡牌（`cards.json`）
 

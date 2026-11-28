@@ -13,7 +13,7 @@ import hashlib
 import json
 import typing
 from enum import Enum
-from typing import Any, Dict, Optional, Type
+from typing import Any, Dict
 
 from ..model_game import GameState
 from ..rng import Rng
@@ -23,7 +23,8 @@ class CodecError(Exception):
     """编码或解码失败。"""
 
 
-from .codec import clone, encode  # 加速版：按类型注解生成的专用函数
+from .codec import clone  # noqa: F401  转出口：引擎与测试从本模块取 clone
+from .codec import encode  # 加速版：按类型注解生成的专用函数
 
 
  # ---- 通用参考实现（测试用它们对照加速版的结果）

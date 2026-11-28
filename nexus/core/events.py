@@ -6,7 +6,7 @@
 """
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
 
 @dataclass
@@ -84,6 +84,7 @@ class Ev(object):
     WEATHER_CHANGED = "weather_changed"
     FIELD_CREATED = "field_created"
     FIELD_EXPIRED = "field_expired"
+    MOVE_BONUS = "move_bonus"
     # 成长
     XP_GAINED = "xp_gained"
     RP_GAINED = "rp_gained"

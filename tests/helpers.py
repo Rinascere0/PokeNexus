@@ -196,6 +196,11 @@ class Harness(object):
     def set_ap(self, player: int, ap: int) -> None:
         self.state.players[player].ap = ap
 
+    def refresh_vision(self) -> None:
+        """摆完单位后重算双方视野（真值直改不会自动触发事务末尾的重算）。"""
+        from nexus.core.systems import visibility
+        visibility.recompute_all(self.state, self.registry.ruleset.vision_range)
+
     def clear_around(self, tile: int, radius: int = 2) -> None:
         """把 tile 周围的空暗格清掉（保留资源与休眠单位）。"""
         from nexus.core.constants import within
@@ -203,22 +208,34 @@ class Harness(object):
             if self.state.tiles[other].content_kind == ContentKind.EMPTY:
                 self.state.tiles[other].clear_content()
 
-    def pass_round(self) -> None:
-        """双方结束轮次，直到进入下一轮（或对局结束）。"""
-        guard = 0
-        while self.state.phase == Phase.ACTION and guard < 6:
-            self.act(self.action(self.state.active_player, ActionKind.END))
-            guard += 1
+    def pass_round(self, rounds: int = 1) -> None:
+        """双方结束轮次，直到恰好过去 ``rounds`` 轮（或对局结束）。之后行动权在新的先手方。"""
+        for _ in range(rounds):
+            start = self.state.round
+            guard = 0
+            while self.state.phase == Phase.ACTION and self.state.round == start and guard < 4:
+                self.act(self.action(self.state.active_player, ActionKind.END))
+                guard += 1
+            assert (self.state.round == start + 1 or self.state.phase == Phase.FINISHED), \
+                "pass_round 没有进入下一轮（phase=%s round=%d）" % (self.state.phase.name, self.state.round)
 
     def end_turn(self, player: int) -> ActionResult:
         return self.act(self.action(player, ActionKind.END))
 
     def take_turn(self, player: int) -> None:
-        """若当前不是 player 的回合，让当前行动方结束，从而轮到 player。"""
+        """若当前不是 player 的回合，让当前行动方结束，从而轮到 player。
+
+        注意：行动方"结束轮次"后本轮不能再行动。测试里要让双方交替行动，用 ``set_actor``。
+        """
         guard = 0
         while self.state.phase == Phase.ACTION and self.state.active_player != player and guard < 3:
             self.act(self.action(self.state.active_player, ActionKind.END))
             guard += 1
+
+    def set_actor(self, player: int) -> None:
+        """直接把行动权交给 player（真值直改，不消耗 AP）：让双方交替行动而不结束轮次。"""
+        assert self.state.phase == Phase.ACTION, "只能在行动阶段交接行动权"
+        self.state.active_player = player
 
     def first_legal(self, player: int, kind: ActionKind, unit_id: Optional[int] = None,
                     pred: Optional[Callable[[GameAction], bool]] = None) -> GameAction:
@@ -235,5 +252,65 @@ class Harness(object):
     def tile_of(self, unit_id: int) -> Optional[int]:
         return self.state.units[unit_id].position
 
+    # ------------------------------------------------------------------ 战斗夹具（真值直改，只给测试用）
+    def morph(self, unit_id: int, species_id: str):
+        """把一只单位直接改成某个形态：面板、属性、定位、移动、技能。"""
+        species = self.registry.species[species_id]
+        unit = self.state.units[unit_id]
+        unit.species_id = species_id
+        unit.base_species_id = species_id
+        unit.types = list(species.types)
+        unit.role = species.role
+        unit.movement = species.movement
+        unit.max_hp = species.stats.hp
+        unit.hp = species.stats.hp
+        unit.atk = species.stats.atk
+        unit.arm = species.stats.arm
+        unit.mov = species.stats.mov
+        unit.stage = species.stage
+        unit.skills = list(species.skills)
+        unit.skill_exclusive = [False] * len(species.skills)
+        return unit
+
+    def learn(self, unit_id: int, skill_id: str):
+        """让一只单位额外学会一个技能（用来测试进化技能）。"""
+        unit = self.state.units[unit_id]
+        if skill_id not in unit.skills:
+            unit.skills.append(skill_id)
+            unit.skill_exclusive.append(False)
+        return unit
+
+    def dormant_of(self, owner: int, index: int = 0):
+        """玩家 owner 的第 index 只休眠单位（通常是板凳席上的）。"""
+        roster = [u for u in self.state.units if u.owner == owner and u.life == UnitLife.DORMANT]
+        return roster[index]
+
+    def events_of(self, player: int, kind: str) -> List[Dict[str, Any]]:
+        """最近一次 apply 在玩家眼里的某类事件的数据。"""
+        return [ev.data for ev in self.engine.events_for(player) if ev.kind == kind]
+
+    def texts_of(self, player: int) -> List[str]:
+        return [ev.text for ev in self.engine.events_for(player)]
+
+    def raw_events_of(self, kind: str) -> List[Dict[str, Any]]:
+        """最近一次 apply 的真值事件（测试用来核对结算顺序）。"""
+        return [ev.data for ev in self.engine.last_events if ev.kind == kind]
+
     def dumps(self, obj: Any) -> str:
         return json.dumps(obj, sort_keys=True, ensure_ascii=False)
+
+
+def duel(blue: str, red: str, blue_tile: int, red_tile: int, seed: int = 3,
+         red_hp: Optional[int] = None, ep: int = 3):
+    """干净场地上的一对一：从板凳席各取一只单位改成指定形态并激活，轮到蓝方，EP 给足。
+
+    返回 (harness, blue_unit, red_unit)。双方 AP 仍是本轮预算（第 1 轮 6 点）。
+    """
+    h = Harness(seed).arena()
+    u0 = h.morph(h.dormant_of(0).id, blue)
+    u1 = h.morph(h.dormant_of(1).id, red)
+    h.set_active(u0.id, blue_tile, ep=ep)
+    h.set_active(u1.id, red_tile, ep=ep, hp=red_hp)
+    h.take_turn(0)
+    h.refresh_vision()
+    return h, u0, u1

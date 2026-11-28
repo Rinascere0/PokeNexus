@@ -4,7 +4,7 @@ from typing import Any, Dict, List, Tuple
 
 from ..enums import CardKind, ElementType, MovementType, Role, Weather
 from .defs import CardDef, EvolutionDef, SkillDef, SpeciesDef, Stats
-from .ruleset import DataError, Ruleset
+from .ruleset import Ruleset
 from .validate import as_int, check, enum_or_fail, validate_effects
 
 _STAT_KEYS = ("hp", "atk", "arm", "mov")

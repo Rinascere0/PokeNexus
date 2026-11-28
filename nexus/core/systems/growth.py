@@ -10,7 +10,7 @@ from typing import Optional
 
 from ..enums import ContributionKind
 from ..events import Ev
-from ..model_game import GameState, PlayerState
+from ..model_game import GameState
 from ..model_units import UnitState
 
 
