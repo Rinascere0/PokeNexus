@@ -13,7 +13,7 @@ from ..enums import ActionKind, ContentKind, UnitLife
 from ..events import Ev
 from ..model_game import DeploySubmission, GameState
 from ..model_units import UnitState
-from ..systems import cards, combat, growth, intel, visibility
+from ..systems import augments, cards, combat, growth, intel, stability, visibility
 from .context import RuleContext
 from .setup import apply_draft_pick
 from .setup_layout import finish_deploy
@@ -52,6 +52,7 @@ def awaken(ctx: RuleContext, unit: UnitState) -> None:
     unit.ep = min(int(ctx.registry.ruleset.ep_initial), unit.max_ep)
     state.players[unit.owner].stats.awakens += 1
     ctx.emit(Ev.UNIT_AWAKENED, unit_id=unit.id, tile=tile, owner=unit.owner)
+    stability.settle(ctx)                           # 新激活的单位可能使相邻遗迹进入争议
 
 
 @register(ActionKind.DRAFT_PICK)
@@ -104,9 +105,11 @@ def _move_along(ctx: RuleContext, action: GameAction) -> None:
                      tile=step, stopped_at=unit.position)
             break
         place_unit(state, unit, step)
+        stability.settle(ctx)                       # 离开遗迹即失去控制；可能使宣言失效
         if state.tiles[step].content_kind == ContentKind.EMPTY:
             # 玩家确知为空才可能走进来；踏上之后这个空格就公开清理
             state.tiles[step].clear_content(unit.owner)
+            augments.note_void_cleared(ctx, ctx.player())   # 空无之中：这样清理的空格同样计数
         travelled.append(step)
         if any(hook(ctx, unit, step) for hook in MOVE_HOOKS) or unit.is_defeated:
             break

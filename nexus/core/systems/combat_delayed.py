@@ -10,7 +10,7 @@ from typing import List
 from ..enums import ElementType, StatusKind, UnitLife
 from ..events import Ev
 from ..model_units import UnitState
-from . import damage
+from . import damage, stability
 
 
 class CasterProxy(object):
@@ -42,6 +42,7 @@ def force_wake(ctx, unit: UnitState) -> None:
     unit.located = True
     unit.ep = min(int(ctx.registry.ruleset.ep_initial), unit.max_ep)
     ctx.emit(Ev.UNIT_AWAKENED, unit_id=unit.id, tile=tile, owner=unit.owner, forced=True)
+    stability.settle(ctx)
 
 
 def resolve_delayed(ctx) -> None:

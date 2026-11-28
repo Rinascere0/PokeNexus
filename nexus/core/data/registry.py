@@ -117,7 +117,7 @@ class DataRegistry(object):
             check(item.get("handler") == aid, w + ".handler 必须等于其 ID")
             augments[aid] = AugmentDef(
                 id=aid, name=str(item["name"]), tier=tier, handler=str(item["handler"]),
-                designate=designate, ai_value=float(item.get("ai_value", 0)),
+                designate=designate, desc=str(item.get("desc", "")), ai_value=float(item.get("ai_value", 0)),
             )
             by_tier[tier].append(aid)
         for tier, ids in by_tier.items():

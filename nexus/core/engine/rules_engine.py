@@ -4,6 +4,7 @@
 1. 预检（过期命令、阶段）——不改状态
 2. 为行动者投影，**只凭投影**校验命令；被拒绝则状态与 RNG 分毫未动
 3. 深拷贝一份备份，在真值上执行：付费 → 执行器 → 收尾 → 不变量 → 提交
+   收尾依次是：战斗惯性的待选择 → 控制与宣言重算 → 视野重算 → 全灭检查
 4. 自动执行瞬态阶段（ROUND_START / ROUND_END），各自是独立事务
 5. 把本次产生的 GameEvent 按观看者过滤成 ViewerEvent 返回
 
@@ -28,7 +29,7 @@ from .round_system import end_round, start_round
 from .serialization import clone, state_hash
 from .setup import SetupError
 from .validator import validate
-from ..systems import visibility
+from ..systems import augments, endgame, stability, visibility
 
 ACTION_NAMES = {
     ActionKind.DRAFT_PICK: "选秀", ActionKind.DEPLOY: "部署", ActionKind.MOVE: "移动",
@@ -137,10 +138,12 @@ class RulesEngine(object):
         kind_name = action.kind.name if action is not None else "SYSTEM"
         ctx = RuleContext(state, self.registry, actor, state.action_id, kind_name)
         if action is not None:
-            self._pay(actor, action, (validation.cost if validation is not None else None) or Cost())
+            cost = (validation.cost if validation is not None else None) or Cost()
+            self._pay(actor, action, cost)
             ctx.emit(Ev.ACTION_STARTED, action=kind_name,
                      label=ACTION_NAMES.get(action.kind, kind_name), unit_id=action.unit_id)
             HANDLERS[action.kind](ctx, action, validation)  # type: ignore[arg-type]
+            augments.after_command(ctx, cost.counts_fatigue, action.unit_id)   # 共同进退：行动完成后发放
         elif state.phase == Phase.ROUND_START:
             start_round(ctx)
         elif state.phase == Phase.ROUND_END:
@@ -158,7 +161,7 @@ class RulesEngine(object):
         state.log.append(LogEntry(state.revision, state.round,
                                   self._public_text(actor, action, phase_before)))
         if action is not None:
-            self._advance(actor)
+            self._advance(actor, phase_before)
 
     def _pay(self, actor: int, action: GameAction, cost: Cost) -> None:
         state = self.state
@@ -184,8 +187,16 @@ class RulesEngine(object):
             player.augment_state[name] = 1
 
     def _after(self, ctx: RuleContext) -> None:
-        """每个事务的收尾：视野重算（控制、宣言、全灭检查在 M3 加入）。"""
-        visibility.recompute_all(self.state, self.registry.ruleset.vision_range)
+        """每个事务的收尾。顺序固定：待选择 → 控制与宣言 → 视野 → 全灭 → 阶段。"""
+        state = self.state
+        augments.open_momentum(ctx, ctx.momentum_unit_id)   # 战斗惯性：击倒者仍存活 → 交给玩家选移到哪一格
+        stability.settle(ctx)                       # 不再稳定的控制被清除，失效的宣言被取消
+        visibility.recompute_all(state, self.registry.ruleset.vision_range)
+        if state.phase != Phase.FINISHED:
+            endgame.check_annihilation(ctx)         # 对方全部单位被击倒：立即终局，不需要宣言
+        if state.phase == Phase.ACTION and state.pending_choice is not None:
+            state.phase = Phase.PENDING_CHOICE      # 裂隙强化、免费移动：等决策者提交 CHOOSE
+            state.active_player = state.pending_choice.decider
 
     def _public_text(self, actor: int, action: Optional[GameAction], phase_before: Phase) -> str:
         state = self.state
@@ -193,15 +204,26 @@ class RulesEngine(object):
             return "第 %d 轮开始" % state.round if phase_before == Phase.ROUND_START else "第 %d 轮结束" % state.round
         return "第 %d 轮 %s：%s" % (state.round, PLAYER_NAMES[actor], ACTION_NAMES.get(action.kind, action.kind.name))
 
-    def _advance(self, actor: int) -> None:
-        """决定谁接下来行动。"""
+    def _advance(self, actor: int, phase_before: Phase) -> None:
+        """决定谁接下来行动。
+
+        - 选秀 / 部署：各自规则
+        - 强化选择：由 augments.record_choice 设定下一个该选的人；双方选完后已回到行动阶段，
+          先手方先行——所以本函数不再改动
+        - 待选择尚未解决（只可能是执行器之外的异常路径）：行动者不切换
+        - 行动阶段：交给未结束的另一方；双方都结束则进入轮末
+        """
         state = self.state
         if state.phase == Phase.DRAFT:
             state.active_player = state.draft.current_player(list(self.registry.ruleset.draft_order)) or 0
         elif state.phase == Phase.DEPLOY:
             other = 1 - actor
             state.active_player = other if state.deploy.submissions[other] is None else actor
-        elif state.phase == Phase.ACTION:
+        elif phase_before == Phase.AUGMENT_CHOICE:
+            return
+        elif state.phase == Phase.PENDING_CHOICE:
+            return
+        else:
             if state.pending_choice is not None:
                 state.phase = Phase.PENDING_CHOICE
                 return

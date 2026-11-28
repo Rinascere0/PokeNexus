@@ -22,6 +22,7 @@ class Hit(object):
     tile: int
     unit_id: Optional[int]              # 激活或休眠单位；None 表示只有格内容
     content_kind: ContentKind
+    intercepted: bool = False         # 这一发原本打的是相邻友军，被该单位拦截
 
 
 @dataclass

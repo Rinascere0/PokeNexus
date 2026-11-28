@@ -1,6 +1,7 @@
 """M1 验收（行动）：T04 费用与交替、T05 拒绝不改状态、T06 一方结束、T07 地形通行。"""
 
 import unittest
+from unittest import mock
 
 from nexus.core.constants import tile_id
 from nexus.core.engine.serialization import state_hash
@@ -113,15 +114,29 @@ class TestT05Rejection(unittest.TestCase):
         self.assertEqual(h.state.revision, revision)
 
     def test_T05_unimplemented_action_rolls_back(self):
+        """尚未实现的行动被如实拒绝（NOT_IMPLEMENTED），状态与随机数分毫不动——不会假装成功。
+        标准对局的全部行动都已实现，所以这里临时把一种行动从引擎里拿掉来模拟。"""
+        from nexus.core.engine import handlers, validator
         h = arena()
         pika = h.set_active(h.unit(0, "pikachu").id, E3)
         h.set_content(E4, ContentKind.RIFT)
-        before_hash, before_rng = state_hash(h.state), rng_fingerprint(h)
-        result = h.try_act(h.action(0, ActionKind.EXPLORE, unit_id=pika.id, target_tile=E4))
-        self.assertFalse(result.accepted)
-        self.assertEqual(result.error_code, "NOT_IMPLEMENTED")     # 裂隙强化在 M3 实现：如实报告而不是假装成功
-        self.assertEqual((state_hash(h.state), rng_fingerprint(h)), (before_hash, before_rng))
-        self.assertFalse(h.state.tiles[E4].cleared)
+        before = (state_hash(h.state), rng_fingerprint(h))
+        explore = h.action(0, ActionKind.EXPLORE, unit_id=pika.id, target_tile=E4)
+        with mock.patch.object(validator, "ENABLED", validator.ENABLED - {ActionKind.EXPLORE}):
+            rejected = h.try_act(explore)                         # 校验器拒绝
+            self.assertEqual((rejected.accepted, rejected.error_code), (False, "NOT_IMPLEMENTED"))
+            self.assertEqual((state_hash(h.state), rng_fingerprint(h)), before)
+            self.assertFalse(h.state.tiles[E4].cleared)
+            self.assertFalse(any(a.kind == ActionKind.EXPLORE for a in h.legal(0)))   # 不会出现在合法命令里
+        handler = handlers.HANDLERS.pop(ActionKind.EXPLORE)
+        try:
+            rejected = h.try_act(explore)                         # 校验通过、但没有执行器：执行前被拦下
+            self.assertEqual((rejected.accepted, rejected.error_code), (False, "NOT_IMPLEMENTED"))
+            self.assertEqual((state_hash(h.state), rng_fingerprint(h)), before)
+        finally:
+            handlers.HANDLERS[ActionKind.EXPLORE] = handler
+        h.act(explore)                                            # 放回去之后同一格就能正常探索
+        self.assertTrue(h.state.tiles[E4].cleared)
 
     def test_T05_finished_game_rejects_everything(self):
         h = arena()

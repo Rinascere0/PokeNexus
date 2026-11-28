@@ -46,10 +46,11 @@
 | `map_items` | Dict[int, int] | 尚在地图上的道具实例：格 ID → 卡实例 ID（拾取后删除） |
 | `weather` `weather_remaining` | Weather / int | 剩余轮末次数 |
 | `delayed` | List[DelayedSkill] | 预知未来等待队列 |
-| `augment_round` | `AugmentRoundState` | 候选、已选、已应用 |
-| `pending_choice` | Optional[PendingChoice] | |
-| `declaration_check` | — | 不单独存，见 PlayerState |
-| `result` | `MatchResult` | `outcome`、`route`、`winner`、`vp_breakdown`、`finished_round` |
+| `intercept_enabled` | `List[bool]` | 每个玩家的规则设置"自动拦截"是否开启（默认开；切换入口在 M4） |
+| `card_defs` | `Dict[int, str]` | 卡实例 ID → 卡 ID；牌库、手牌、弃牌、地图道具共用一套编号 |
+| `augment` | `Optional[AugmentChoice]` | 第 2 / 5 / 8 轮的三选一：`tier`、`candidates`（每方一组）、`chosen`（每方的 `{id, units}` 或 None）、`applied`；只在 `AUGMENT_CHOICE` 阶段存在 |
+| `pending_choice` | `Optional[PendingChoice]` | `kind`（`rift_augment` / `momentum_move`）、`decider`、`context`；只在 `PENDING_CHOICE` 阶段存在 |
+| `result` | `MatchResult` | `outcome`、`route`、`winner`、`finished_round`、`reason`（`RITUAL`、`ANNIHILATION`、`FINAL_VP` 等）、`vp`（每方的拆分，含合计 `total`） |
 | `history` | List[HistoryEntry] | 已接受的命令及其结果哈希；**不参与状态哈希** |
 | `log` | List[LogEntry] | 公共记录（轮次、行动类型、控制、宣言、击倒数） |
 
@@ -63,8 +64,9 @@
 | `hand` `fragments` | 手牌（卡实例 ID）、碎片数 |
 | `cp` | 控制积分 |
 | `augments` | List[str] 已获得强化 ID |
-| `augment_state` | `Dict[str, int]` 每个强化的计数器（第六感是否已用、空无之中清理计数、已指定的单位 ID 等） |
-| `fusion` | Optional[FusionLink]：`link_id` `unit_a` `unit_b` `round_established` `last_triggered_round` |
+| `augment_state` | `Dict[str, int]` 每个强化的计数或标记（"本方本轮首次"是否已用、空无之中跨轮累计的清理数）；轮始清零，空无之中除外 |
+| `augment_targets` | `Dict[str, List[int]]` 需要指定单位的强化（孤高王者、最终共鸣）→ 指定的单位 ID |
+| `fusion` | `Optional[FusionLink]`：`link_id` `unit_a` `unit_b` `round_established` `last_triggered_round` `last_action_id`（火翼：同一技能的每次命中算同一次触发） |
 | `link_used` | 本局是否已建立过链接 |
 | `declaration` | Optional[Declaration]：`route` `declared_round` `target_unit_id` `required_tile_id` |
 | `free_action_used` `discard_used` | 本轮标记 |
@@ -72,12 +74,9 @@
 | `found_partners` | List[int] 已找到的己方伙伴单位 ID（用于 VP） |
 | `xp_keys` | 已发放 XP/RP 的去重键集合（见 `04_B` 第 5 节），以排序后的字符串列表存储 |
 | `tile_intel` | `Dict[int, IntelRecord]` 私人情报 |
-| `unit_intel` | `Dict[str, UnitIntel]` 对敌方单位的档案，键为 匿名令牌（`"T1"`、`"T2"`…） |
-| `token_map` | `Dict[str, int]` 令牌 → 真实单位 ID（私人） |
-| `known_species` | `Dict[int, str]` 已揭示身份的敌方单位：单位 ID → species_id |
-| `known_skills` | `Dict[int, List[str]]` 已公开给该玩家的敌方技能 |
-| `known_equipment` | `Dict[int, bool]` 已公开的辉石装备状态 |
-| `rp_floor` | 对手的 RP 公开下界由**对方**据此计算：本玩家每次产生"对方可见的 RP 事件"时更新对方的 `rp_floor` |
+| `unit_intel` | `Dict[int, UnitIntel]` 对每个敌方单位的档案，键为敌方单位 ID；身份是否已知、已知面板、技能、辉石、最后位置都在档案里 |
+| `token_by_unit` | `Dict[int, str]` 敌方单位 ID → 匿名令牌（`"T1"`、`"T2"`…，私人；投影只输出令牌） |
+| `rp_floor` | **己方** RP 中对手合法可见的部分（即对手投影里的 `rp_floor`）：击倒 +2、对方已知身份时的进化 +1、遗迹占领 +1（R-15） |
 | `stats` | `PlayerStats` 统计用计数（各类 AP 消耗、探索收益、唤醒数等） |
 
 ### UnitState
@@ -89,6 +88,7 @@
 | `types` `role` `movement` | 当前属性/定位/移动类型（进化可改变，存当前值） |
 | `partner_kind` | `INITIAL` `AMBUSH` `REGIONAL` `CENTRAL` |
 | `life` `position` | `DORMANT` 单位存在于格 `content` 中；`DEFEATED` 的 `position=None` |
+| `located` | 拥有者是否已定位这只（休眠）伙伴；未定位时投影里它的位置为 None |
 | `hp` `max_hp` `atk` `arm` `mov` | 当前面板 |
 | `ep` `max_ep` | 休眠时 EP=0 |
 | `xp` `rp` `contributions` | 成长值、共鸣值、贡献类别位掩码 |
@@ -111,6 +111,7 @@
 | `heal_rp_this_round` `intercept_rp_this_round` | bool |
 | `relic_contributions` | List[int] 已领取共鸣贡献的遗迹格 ID |
 | `evolved_round` | 最近一次进化的轮次 |
+| `last_active_move_action` | 最近一次**主动移动**的事务号（"暴露至其下次主动移动"用；战斗惯性的免费移动不更新它） |
 
 ### TileState
 
@@ -120,6 +121,7 @@
 | `content_kind` `content_payload` | `DORMANT_UNIT` 的 payload 为单位 ID；`ITEM` 为卡实例 ID；其余为 None |
 | `occupant_id` | 激活单位 ID 或 None（**只有激活单位**占用此字段） |
 | `cleared` | bool，公开：该格已确认可自由通行（空、或资源已取走、或陷阱已拆除） |
+| `cleared_by` | 是谁把它清理的（空无之中等"本人首次清理"用） |
 | `field` `field_owner` `field_remaining` | 局部场地、施加者、剩余轮末次数 |
 | `claim_owner` | Optional[int]：控制归属；每次位置/生命变化后重算，不满足即清除 |
 
@@ -132,20 +134,26 @@
 class IntelRecord:          # 每个玩家对每个格
     tile_id: int
     level: IntelLevel
-    content_kind: Optional[ContentKind]   # L2+：类别快照（陷阱只记 VOLTORB/DECOY 合并的 "危险"）
-    unit_id: Optional[int]                 # L3：身份
-    observed_revision: int                 # 快照对应的事务号；过期不自动更新
-    contacted: bool                        # 危险已接触（可再次探索拆除）
+    content_kind: Optional[ContentKind]   # L2+：类别快照；陷阱一律记 VOLTORB 表示"危险"
+    content_payload: Optional[int]        # L3：单位 ID / 卡实例 ID
+    trap_type: Optional[ContentKind]      # L3：VOLTORB / DECOY（具体是哪一种陷阱）
+    observed_revision: int                # 快照对应的事务号；过期不自动更新
+    contacted: bool                       # 危险已接触（可再次探索拆除）
+    clue: Optional[str]                   # 最近一次侦察时的线索快照（不随真值变化）
+    unit_token: Optional[str]             # 格里是敌方休眠单位时：它在本人视角下的匿名令牌
 
 @dataclass
-class UnitIntel:            # 每个玩家对每个敌方单位
+class UnitIntel:            # 每个玩家对每个敌方单位（按敌方单位 ID 存在 PlayerState.unit_intel）
+    unit_id: int
+    level: IntelLevel
     species_known: bool
-    species_id: Optional[str]
     last_position: Optional[int]           # 最后已知位置，不代表当前位置
     last_seen_revision: int
     current_visible: bool
-    stats: Optional[UnitStatsSnapshot]     # L3：hp/max_hp/atk/arm/mov/types
+    stats: Optional[UnitStatsSnapshot]     # L3：species_id、types、role、movement、面板、skills、eviolite
     skills: List[str]
+    eviolite_known: bool
+    eviolite: bool
 ```
 
 ## 3. 命令与结果（`nexus/core/actions.py`）
@@ -162,20 +170,29 @@ class GameAction:
     path: List[int] = field(default_factory=list)   # 移动路径（不含起点）
     skill_id: Optional[str] = None
     card_instance_id: Optional[int] = None
-    route: Optional[str] = None            # 宣言路线 / 进化目标 / 专精项 / 链接 ID
+    route: Optional[str] = None            # 宣言路线 / 进化目标 / 专精项 / 链接 ID / 选择类别（augment / rift / momentum）
     choice_ids: List[str] = field(default_factory=list)  # 随命令提交的预先选择
-    payload: Dict[str, Any] = field(default_factory=dict)  # 仅 Draft/Deploy 用
+    payload: Dict[str, Any] = field(default_factory=dict)  # Draft/Deploy 的提交内容；探测仪的 scout_tiles；CHOOSE 必须为空
 
 @dataclass
-class ActionResult:
+class Cost:                                # 预览、校验、扣费共用同一次计算
+    ap: int
+    ep: int
+    base_ap: int
+    fatigue_ap: int
+    is_free: bool                          # 被强化降到 0 AP，占用"每轮一次免费主动行动"
+    counts_fatigue: bool                   # 是否增加单位的主动行动计数
+    ep_discounts: List[str]                # 用到的 EP 减免来源
+    notes: List[str]                       # 给玩家看的费用说明
+
+@dataclass
+class ActionResult:                        # 实际字段
     accepted: bool
     error_code: Optional[str]
     revision: int
-    events_for_actor: List[ViewerEvent]    # 仅行动者视角（含私密）
-    public_events: List[ViewerEvent]       # 所有人可见的子集
+    events: List[ViewerEvent]              # 行动者视角（含私密）；别的玩家用 engine.events_for(player) 取
     next_phase: Phase
     next_actor: int
-    pending_choice: Optional[PendingChoiceView]  # 仅当决策者 == 行动者
     state_hash: str
 ```
 
@@ -187,22 +204,26 @@ class ActionResult:
 
 | 区块 | 内容 | 来源 |
 |---|---|---|
-| `meta` | `revision` `phase` `round` `priority_player` `active_player` `decider` `rulesets_hash` | 公共 |
-| `you` | AP、额外 AP 已用、是否结束、手牌（含卡定义）、碎片、CP、强化列表与计数器、链接、宣言、各一次性标记、紧急唤醒可用性 | 私有（完整） |
-| `opponent` | AP、是否结束、手牌数、CP、宣言、已击倒数、RP 公开下界、已公开的强化数 | 公共 |
+| `meta` | `viewer` `revision` `phase` `round` `priority_player` `active_player` `draft_player` `decider` `intercept_enabled` `ruleset_hash` `vision_range` `scout_range` `max_extra_ap` `hand_limit` | 公共 |
+| `you` | AP、额外 AP 已用、是否结束、手牌（实例、卡 ID、名称、AP、类别）、碎片、CP、强化列表 / 计数 / 指定单位、链接、宣言、各一次性标记、已找到的伙伴、能否紧急唤醒 | 私有（完整） |
+| `opponent` | AP、是否结束、手牌数、CP、宣言、已击倒数、RP 公开下界、强化的**数量**、是否已建立链接（类型要到首次触发之后才给出）、阵容（明牌 / 暗牌） | 公共 |
 | `tiles[81]` | 地形；`cleared`；场地；`claim_owner`；`occupant`（己方单位 ID / 敌方令牌 / None）；私人情报（等级、线索文本、类别快照） | 公共 + 私人情报 |
 | `own_units` | 己方全部单位：位置（仅当自己知道时非空——未找到的休眠伙伴位置为 None）、面板、状态、技能、装备、计数 | 私有 |
 | `enemy_units` | 令牌列表：是否可见、当前位置（可见时）、最后已知位置、是否已揭示身份、已知面板/技能 | 私人档案 |
-| `cards` | 牌库剩余数、弃牌堆（公开）、地图上已知未拾取的道具 | 公共 + 私人 |
-| `world` | 天气及剩余、已知延迟技能 | 公共 |
+| `cards` | 牌库剩余数、弃牌堆（公开的卡 ID 列表）；地图上已知未拾取的道具在 `tiles[].intel.item` 里 | 公共 + 私人 |
+| `world` | 天气及剩余、与观看者有关的预知未来记录（己方单位给 ID，敌方给令牌） | 公共 + 私人 |
+| `augment` | 三选一：`tier`、**自己的**候选（含说明文字）、自己的选择、对手是否已选 | 私有；只在 `AUGMENT_CHOICE` 阶段非空 |
+| `pending` | 待选择：`kind` 与候选（裂隙的强化 / 战斗惯性的可选格） | 私有；只有决策者本人看得到 |
+| `draft` / `deploy` / `result` | 选秀、部署（各自阶段）；对局结果（含 VP 拆分，只在 `FINISHED` 阶段非空） | 公共 + 私人 |
 
 投影函数只读取：GameState 中**公共**的部分 + 该玩家的 `PlayerState` 私有字段。它**绝不**读取其他玩家的私有字段，也绝不读取"该玩家尚未获知的格内容"。己方未找到的休眠伙伴：单位条目存在（玩家知道自己的阵容名单与身份——选秀结果自己知道），但 `position=None`、`life=DORMANT`，界面显示为"未找到"。
 
-**匿名令牌**：敌方单位第一次进入该玩家视野时分配 `T{n}`（n 递增）。令牌与真实 ID 的映射只在 `token_map` 里，投影不输出映射；界面与 AI 用令牌指代目标。真实 ID 只有在 `known_species` 中才随投影输出（宣言目标等公开信息以公开单位 ID 给出）。
+**匿名令牌**：敌方单位第一次进入该玩家视野时分配 `T{n}`（n 递增）。令牌与真实 ID 的映射只在 `token_by_unit` 里，投影不输出映射；界面与 AI 用令牌指代目标。敌方单位的真实 ID 只有在身份已揭示（L3）之后才随投影输出（宣言目标等公开信息以公开单位 ID 给出）。
 
 ## 5. 序列化与哈希（`serialization.py` / `hashing.py`）
 
 - `to_dict()`：枚举写 `name`；`Optional` 写 `None`；元组写列表；字典键转字符串；集合与字典按 `sorted()` 输出。
 - 状态哈希：`sha256(json.dumps(canonical, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8"))`。**排除** `history`、`log`、上一事务的临时事件。包含 `seed`、`rng`。
+- 下面两条是 M4 存档 / 回放的**设计，尚未实现**。现已具备的基础：任意时刻的状态（包括两个选择阶段的中间）都能无损往返（`state_to_dict` / `state_from_dict`），每个事务后的哈希稳定。
 - 存档 = `{schema_version, ruleset_hash, engine_version, state, history}`。`history` 保存全部已接受命令，便于回放与"继续对局"。
 - 回放 = `{schema_version, ruleset_hash, seed, options, commands[], hashes[]}`；`hashes[i]` 是第 i 个命令后的状态哈希。

@@ -15,6 +15,15 @@ from nexus.core.enums import ActionKind, ContentKind, Phase, UnitLife
 
 _REGISTRY = None  # type: Optional[DataRegistry]
 
+#: 自动过关强化三选一时偏好的强化：只挑对既有结算影响最小的（M1/M2 的测试不关心强化）。
+#: 每一行是一个池内的偏好顺序；不在候选里就顺延。
+QUIET_AUGMENTS = (
+    "resource_recycle", "weather_cycle", "hold_ground", "void_within", "grass_ambush", "nimble_steps",
+    "omniscience", "lone_monarch", "sixth_sense", "first_strike", "counter_balance", "energy_reserve",
+    "little_giant", "last_stand", "energy_surge", "mutual_support", "final_resonance", "battle_momentum",
+)
+CHOICE_PHASES = (Phase.AUGMENT_CHOICE, Phase.PENDING_CHOICE)
+
 
 def registry() -> DataRegistry:
     global _REGISTRY
@@ -28,6 +37,12 @@ class Harness(object):
         self.registry = registry()
         self.engine = RulesEngine.new_game(self.registry, seed)
         self.seed = seed
+        # 对局进入"强化三选一 / 待选择"时夹具是否自动替双方选完（选影响最小的选项）。
+        # 要检验这两个阶段本身的测试把它设为 False，自己提交 CHOOSE。
+        self.auto_choices = True
+        self._resolving = False       # 正在自动走选择阶段（此时提交的 CHOOSE 不是测试提交的命令）
+        self._frozen = None  # type: Optional[Tuple[List, List[List]]]
+        # 自动选完之后 engine.last_events 已被选择的事务覆盖；把测试真正提交的那一步的事件留在这里
 
     # ------------------------------------------------------------------ 基本访问
     @property
@@ -41,10 +56,44 @@ class Harness(object):
         return self.engine.legal_commands(player)
 
     def act(self, action: GameAction) -> ActionResult:
+        if not self._resolving:
+            self._frozen = None
+        if self.auto_choices and action.kind != ActionKind.CHOOSE:
+            self.resolve_choices()                 # 上一步把对局带进了选择阶段：先替双方选完
+            action.expected_revision = self.state.revision
         result = self.engine.apply(action)
         if not result.accepted:
             raise AssertionError("命令被拒绝：%s（%s）" % (result.error_code, action.to_dict()))
+        if self.auto_choices and action.kind != ActionKind.CHOOSE and self.state.phase in CHOICE_PHASES:
+            # 这一步触发了选择阶段：先把它的真值事件与双方各自看到的版本留底，再自动选完
+            self._frozen = (list(self.engine.last_events),
+                            [self.engine.events_for(p) for p in range(len(self.state.players))])
+            self.resolve_choices()
         return result
+
+    def resolve_choices(self) -> None:
+        """自动走完选择阶段：强化三选一取偏好顺序里最靠前的候选，待选择一律放弃或跳过。"""
+        guard = 0
+        self._resolving = True
+        try:
+            while self.state.phase in CHOICE_PHASES and guard < 8:
+                self.act(self.pick_choice(self.state.active_player))
+                guard += 1
+        finally:
+            self._resolving = False
+        assert self.state.phase not in CHOICE_PHASES, "选择阶段没有走完"
+
+    def pick_choice(self, player: int) -> GameAction:
+        legal = self.legal(player)
+        assert legal, "玩家 %d 在 %s 阶段没有合法的选择" % (player, self.state.phase.name)
+        if self.state.phase == Phase.PENDING_CHOICE:
+            for action in legal:
+                if action.choice_ids == ["skip"]:
+                    return action
+        def rank(action: GameAction):
+            augment_id = action.choice_ids[0]
+            return (QUIET_AUGMENTS.index(augment_id) if augment_id in QUIET_AUGMENTS else len(QUIET_AUGMENTS),)
+        return min(legal, key=rank)
 
     def try_act(self, action: GameAction) -> ActionResult:
         action.expected_revision = self.state.revision
@@ -52,6 +101,16 @@ class Harness(object):
 
     def action(self, player: int, kind: ActionKind, **kwargs) -> GameAction:
         return GameAction(player, self.state.revision, kind, **kwargs)
+
+    def act_as(self, player: int, action: GameAction) -> ActionResult:
+        """让 player 行动（交接行动权，不消耗 AP），执行并断言被接受。"""
+        self.set_actor(player)
+        return self.act(action)
+
+    def preview_as(self, player: int, action: GameAction) -> Dict[str, Any]:
+        """让 player 成为行动者之后再看预览（预览要求行动者正是当前行动方）。"""
+        self.set_actor(player)
+        return self.engine.preview(player, action)
 
     def unit(self, owner: int, species: str):
         for candidate in self.state.units:
@@ -196,6 +255,41 @@ class Harness(object):
     def set_ap(self, player: int, ap: int) -> None:
         self.state.players[player].ap = ap
 
+    def set_round(self, round_no: int) -> None:
+        """把当前轮次直接设为 round_no（仍在行动阶段）。"""
+        assert self.state.phase == Phase.ACTION, "只能在行动阶段改轮次"
+        self.state.round = round_no
+
+    def give_card(self, player: int, card_id: str) -> int:
+        """把一张指定的牌放进玩家手牌（真值直改）。返回卡实例 ID。"""
+        state = self.state
+        instance = max(state.card_defs) + 1 if state.card_defs else 1
+        state.card_defs[instance] = card_id
+        state.players[player].hand.append(instance)
+        return instance
+
+    def give_fragments(self, player: int, count: int) -> None:
+        self.state.players[player].fragments += count
+
+    def context(self):
+        """一个只给夹具用的 RuleContext（真值直改时调用子系统函数用；它发出的事件被丢弃）。"""
+        from nexus.core.engine.context import RuleContext
+        return RuleContext(self.state, self.registry, self.state.active_player, self.state.action_id, "SETUP")
+
+    def add_augment(self, player: int, augment_id: str, units=()) -> None:
+        """直接给玩家一个强化并结算其"选中即生效"的部分（绕过三选一）。"""
+        from nexus.core.systems import augments
+        augments.apply_chosen(self.context(), player, augment_id, [int(u) for u in units])
+
+    def defeat(self, unit_id: int) -> None:
+        """让一只单位被环境击倒（走正式的击倒结算）。"""
+        from nexus.core.systems import damage
+        damage.knock_out(self.context(), self.state.units[unit_id], None, cause="setup")
+
+    def kinds_of(self, player: int) -> List[str]:
+        """最近一次由测试提交的命令在玩家眼里的事件类型，按顺序。"""
+        return [ev.kind for ev in self._events_for(player)]
+
     def refresh_vision(self) -> None:
         """摆完单位后重算双方视野（真值直改不会自动触发事务末尾的重算）。"""
         from nexus.core.systems import visibility
@@ -285,16 +379,23 @@ class Harness(object):
         roster = [u for u in self.state.units if u.owner == owner and u.life == UnitLife.DORMANT]
         return roster[index]
 
+    def _events_for(self, player: int) -> List[Any]:
+        """最近一次**由测试提交**的命令在玩家眼里的事件（自动过关的选择不算在内）。"""
+        if self._frozen is not None:
+            return self._frozen[1][player]
+        return self.engine.events_for(player)
+
     def events_of(self, player: int, kind: str) -> List[Dict[str, Any]]:
         """最近一次 apply 在玩家眼里的某类事件的数据。"""
-        return [ev.data for ev in self.engine.events_for(player) if ev.kind == kind]
+        return [ev.data for ev in self._events_for(player) if ev.kind == kind]
 
     def texts_of(self, player: int) -> List[str]:
-        return [ev.text for ev in self.engine.events_for(player)]
+        return [ev.text for ev in self._events_for(player)]
 
     def raw_events_of(self, kind: str) -> List[Dict[str, Any]]:
         """最近一次 apply 的真值事件（测试用来核对结算顺序）。"""
-        return [ev.data for ev in self.engine.last_events if ev.kind == kind]
+        raw = self._frozen[0] if self._frozen is not None else self.engine.last_events
+        return [ev.data for ev in raw if ev.kind == kind]
 
     def dumps(self, obj: Any) -> str:
         return json.dumps(obj, sort_keys=True, ensure_ascii=False)

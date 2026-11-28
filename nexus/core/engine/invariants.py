@@ -2,7 +2,7 @@
 
 from ..enums import ContentKind, Phase, UnitLife
 from ..model_game import GameState
-from ..systems import board
+from ..systems import board, control, victory
 
 
 class InvariantError(Exception):
@@ -18,6 +18,9 @@ def check(state: GameState, registry) -> None:
     _check_players(state, registry)
     _check_tiles(state, registry)
     _check_cards(state)
+    _check_growth(state, registry)
+    _check_control(state, registry)
+    _check_pending(state)
     _check_phase(state)
 
 
@@ -107,6 +110,46 @@ def _check_cards(state: GameState) -> None:
     for instance in ids:
         if instance not in state.card_defs:
             _fail("卡实例 %r 没有定义" % (instance,))
+
+
+def _check_growth(state: GameState, registry) -> None:
+    """培养、强化、链接的账目：不为负、不超上限、链接成员必须活着。
+    技能槽上限不在这里查——测试夹具会给单位塞进任意多的技能来逐一检验。"""
+    extra_cap = registry.ruleset.max_extra_ap
+    remainder_cap = int(registry.ruleset.growth["support_rp_threshold"]) - 1
+    for player in state.players:
+        if player.fragments < 0 or player.extra_ap_used > extra_cap:
+            _fail("玩家 %d 碎片为负或额外 AP 超上限" % player.id)
+        if player.fusion is not None:
+            for unit_id in (player.fusion.unit_a, player.fusion.unit_b):
+                if state.units[unit_id].is_defeated:
+                    _fail("玩家 %d 的链接成员 %d 已被击倒，链接应当失效" % (player.id, unit_id))
+    for unit in state.units:
+        if (unit.xp < 0 or unit.rp < 0 or not 0 <= unit.heal_remainder <= remainder_cap
+                or not 0 <= unit.intercept_remainder <= remainder_cap):
+            _fail("单位 %d 的 XP/RP/余量越界" % unit.id)
+        if len(unit.skills) != len(unit.skill_exclusive):
+            _fail("单位 %d 的技能与专属标记长度不一致" % unit.id)
+
+
+def _check_control(state: GameState, registry) -> None:
+    """事务结束时：留下的控制必须稳定；留下的宣言必须仍成立。"""
+    for index, tile in enumerate(state.tiles):
+        if tile.claim_owner is not None and not control.is_stable(state, index):
+            _fail("格 %d 的控制已不稳定却没有被清除" % index)
+    if state.phase == Phase.FINISHED:
+        return
+    for player in state.players:
+        if player.declaration is not None and not victory.maintenance_holds(state, registry.ruleset, player.id):
+            _fail("玩家 %d 的宣言已失效却没有被取消" % player.id)
+
+
+def _check_pending(state: GameState) -> None:
+    """待选择只在 PENDING_CHOICE 阶段存在；强化候选只在 AUGMENT_CHOICE 阶段存在。"""
+    if (state.pending_choice is None) != (state.phase != Phase.PENDING_CHOICE):
+        _fail("pending_choice 与阶段不一致：%s" % state.phase.name)
+    if (state.augment is None) != (state.phase != Phase.AUGMENT_CHOICE):
+        _fail("augment 与阶段不一致：%s" % state.phase.name)
 
 
 def _check_phase(state: GameState) -> None:

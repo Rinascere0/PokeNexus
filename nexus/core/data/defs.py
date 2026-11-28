@@ -143,6 +143,7 @@ class AugmentDef(object):
     tier: str                      # normal / advanced / final
     handler: str                   # systems/augments.py 中的处理函数名
     designate: int                 # 选择时需指定的单位数
+    desc: str                      # 给玩家看的说明（仅显示，不参与逻辑）
     ai_value: float                # 规则 AI 的固定估值（不影响规则）
 
 

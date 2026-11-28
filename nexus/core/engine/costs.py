@@ -23,7 +23,7 @@ FATIGUE_KINDS = frozenset((
 ))
 #: 不归属单位、不计疲劳的行动（卡牌是否归属单位由卡牌种类决定，见校验器）
 PLAYER_KINDS = frozenset((ActionKind.DRAW, ActionKind.LINK, ActionKind.DECLARE, ActionKind.END,
-                          ActionKind.EMERGENCY_WAKE))
+                          ActionKind.EMERGENCY_WAKE, ActionKind.CHOOSE))
 
 
 def owns_augment(view: Dict[str, Any], augment_id: str) -> bool:
@@ -38,20 +38,23 @@ def augment_fresh(view: Dict[str, Any], augment_id: str) -> bool:
 def compute_cost(view: Dict[str, Any], rules: DataRegistry, action_kind: ActionKind,
                  unit: Optional[Dict[str, Any]] = None,
                  skill: Optional[Dict[str, Any]] = None,
-                 counted: Optional[bool] = None) -> Cost:
+                 counted: Optional[bool] = None,
+                 card: Optional[Dict[str, Any]] = None) -> Cost:
     rs = rules.ruleset
     cost = Cost()
     is_skill = action_kind == ActionKind.SKILL
     if is_skill:
         cost.base_ap = int(skill["ap"]) if skill is not None else 0     # 技能费用写在技能数据里
-    else:
+    elif card is not None:
+        cost.base_ap = int(card["ap"])                                  # 卡牌费用写在卡牌数据里
+    elif rs.has_cost(action_kind):
         cost.base_ap = rs.cost(action_kind)
     if counted is None:
         counted = action_kind in FATIGUE_KINDS
     cost.counts_fatigue = counted
     you = view["you"]
     if counted and unit is not None:
-        if int(unit["active_actions"]) >= rs.fatigue_free:
+        if int(unit["active_actions"]) >= rs.fatigue_free and not _monarch_exempt(view, unit, rs.fatigue_free):
             cost.fatigue_ap = rs.fatigue_extra
             cost.notes.append("疲劳 +%d AP" % cost.fatigue_ap)
     cost.ap = cost.base_ap + cost.fatigue_ap
@@ -59,8 +62,8 @@ def compute_cost(view: Dict[str, Any], rules: DataRegistry, action_kind: ActionK
         cost.ap = 0
         cost.is_free = True
         cost.notes.append("第六感：本次侦察免费")
-    if cost.ap < 1 and not cost.is_free:
-        cost.ap = 1
+    if cost.ap < 1 and not cost.is_free and action_kind != ActionKind.CHOOSE:
+        cost.ap = 1                       # 普通行动最低 1 AP；选择本身不收费
     base_ep = int(skill["ep"]) if (is_skill and skill is not None) else 0
     if is_skill:
         if unit is not None and augment_fresh(view, "little_giant") and int(unit["stage"]) == 0:
@@ -73,3 +76,9 @@ def compute_cost(view: Dict[str, Any], rules: DataRegistry, action_kind: ActionK
             cost.notes.append("感电：EP +1")
         cost.ep = max(0, ep)
     return cost
+
+
+def _monarch_exempt(view: Dict[str, Any], unit: Dict[str, Any], free: int) -> bool:
+    """孤高王者：指定单位的本轮第 free+1 次（默认第三次）主动行动不加疲劳。"""
+    return int(unit["active_actions"]) == free and unit["id"] in view["you"]["augment_targets"].get(
+        "lone_monarch", [])

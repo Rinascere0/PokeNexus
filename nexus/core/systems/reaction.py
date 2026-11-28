@@ -58,7 +58,7 @@ def apply_intercepts(ctx, attacker: UnitState, hits: List[Hit], skill) -> List[H
         for hook in INTERCEPT_HOOKS:
             hook(ctx, interceptor, target)
         result.append(Hit(tile=interceptor.position, unit_id=interceptor.id,
-                          content_kind=hit.content_kind))
+                          content_kind=hit.content_kind, intercepted=True))
     return result
 
 

@@ -17,7 +17,7 @@ from typing import Any, Dict, List, Optional
 from ..enums import ElementType, StatusKind, UnitLife, Weather
 from ..events import Ev
 from ..model_units import UnitState
-from . import intel, status
+from . import intel, stability, status
 
 DAMAGE_BONUS_HOOKS = []  # type: List
 PRE_HIT_HOOKS = []       # type: List
@@ -189,7 +189,7 @@ def knock_out(ctx, victim: UnitState, killer_unit_id: Optional[int], cause: str 
             killer_player.add_xp_key(key)
             rewards = ctx.registry.ruleset.rewards
             growth.gain(state, killer, xp=int(rewards["ko_xp"]), rp=int(rewards["ko_rp"]),
-                        contribution=ContributionKind.BATTLE, source="ko", events=ctx)
+                        contribution=ContributionKind.BATTLE, source="ko", events=ctx, public=True)
     else:
         state.players[1 - victim.owner].stats.kills += 1   # 环境或无归属死亡：计对方玩家击杀数
     for player in state.players:
@@ -199,5 +199,6 @@ def knock_out(ctx, victim: UnitState, killer_unit_id: Optional[int], cause: str 
         if record is not None:
             record.current_visible = False
             record.last_position = None
+    stability.settle(ctx)                           # 站在遗迹上的单位倒下、或相邻的敌人倒下
     for hook in KNOCKOUT_HOOKS:
         hook(ctx, victim, killer)

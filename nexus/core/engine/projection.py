@@ -8,7 +8,7 @@
 输出只含基础类型、dict、list，可直接 json.dumps；T09 比较的就是这个序列化结果。
 """
 
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from ..constants import TILE_COUNT
 from ..data.registry import DataRegistry
@@ -24,6 +24,28 @@ def _declaration(declaration) -> Dict[str, Any]:
     return {"route": declaration.route.name.lower(), "declared_round": declaration.declared_round,
             "target_unit_id": declaration.target_unit_id,
             "required_tile_id": declaration.required_tile_id}
+
+
+def _augment(state: GameState, registry: DataRegistry, me: PlayerState) -> Optional[Dict[str, Any]]:
+    """强化三选一（只在 AUGMENT_CHOICE 阶段存在）：只输出**自己**的候选与选择。
+
+    对手的候选永远不会出现在这里；他是否已经选过只以一个布尔值出现。
+    """
+    choice = state.augment
+    if choice is None:
+        return None
+    mine = choice.chosen[me.id]
+    candidates = []
+    for augment_id in choice.candidates[me.id]:
+        augment = registry.augments[augment_id]
+        candidates.append({"id": augment.id, "name": augment.name, "tier": augment.tier,
+                           "designate": augment.designate, "desc": augment.desc})
+    return {
+        "tier": choice.tier,
+        "candidates": candidates,
+        "chosen": None if mine is None else {"id": mine["id"], "units": list(mine["units"])},
+        "opponent_chosen": choice.chosen[1 - me.id] is not None,
+    }
 
 
 def _meta(state: GameState, registry: DataRegistry, viewer: int) -> Dict[str, Any]:
@@ -77,6 +99,9 @@ def _opponent(state: GameState, registry: DataRegistry, foe: PlayerState, viewer
         "rp_floor": foe.rp_floor,
         "defeated": sum(1 for u in state.units if u.owner == foe.id and u.is_defeated),
         "link_established": foe.fusion is not None,
+        # 对手在链接效果首次触发后才知道类型
+        "link_id": foe.fusion.link_id if foe.fusion is not None and foe.fusion.last_triggered_round > 0
+        else None,
         "roster": roster_view(state, registry, foe.id, viewer),
     }
 
@@ -125,7 +150,7 @@ def build_view(state: GameState, registry: DataRegistry, viewer: int) -> Dict[st
                   "delayed": _delayed(state, viewer)},
         "draft": draft_view(state, registry, viewer) if state.phase == Phase.DRAFT else None,
         "deploy": deploy_view(state, registry, viewer) if state.phase == Phase.DEPLOY else None,
-        "augment": None,
+        "augment": _augment(state, registry, me),
         "pending": None if pending is None or pending.decider != viewer
         else {"kind": pending.kind, "context": pending.context},
         "result": _result(state) if state.phase == Phase.FINISHED else None,

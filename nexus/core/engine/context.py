@@ -26,7 +26,7 @@ class RuleError(Exception):
 
 class RuleContext(object):
     __slots__ = ("state", "registry", "actor", "action_id", "kind", "events",
-                 "source_unit_id", "is_reaction", "is_chain")
+                 "source_unit_id", "is_reaction", "is_chain", "momentum_unit_id")
 
     def __init__(self, state: GameState, registry: DataRegistry, actor: int,
                  action_id: int, kind: str) -> None:
@@ -39,6 +39,7 @@ class RuleContext(object):
         self.source_unit_id = None  # type: Optional[int]
         self.is_reaction = False
         self.is_chain = False
+        self.momentum_unit_id = None   # type: Optional[int]  # 本事务里刚完成"本轮首次击倒"的单位（战斗惯性）
 
     def player(self) -> PlayerState:
         return self.state.players[self.actor]

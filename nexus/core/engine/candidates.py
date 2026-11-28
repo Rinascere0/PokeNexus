@@ -11,7 +11,9 @@ from ..constants import manhattan, neighbors, within
 from ..data.registry import DataRegistry
 from ..enums import ActionKind, Phase
 from ..systems.board import path_to, reachable
+from .candidates_choice import choose_candidates
 from .candidates_combat import skill_candidates
+from .candidates_systems import system_candidates
 from .validator import validate
 from .viewutil import move_budget, scout_range, scout_target_problem, tile_crossable, tile_enterable
 
@@ -102,6 +104,8 @@ def action_candidates(view: Dict[str, Any], rules: DataRegistry, player: int, re
                 out.append(GameAction(player, revision, ActionKind.BASIC_ATTACK, unit_id=uid, target_tile=tile))
         for skill in unit["skills"]:
             out.extend(skill_candidates(view, unit, skill, player, revision))
+    # 卡牌、培养、共鸣、链接、宣言、紧急唤醒
+    out.extend(system_candidates(view, rules, player, revision))
     return out
 
 
@@ -116,6 +120,8 @@ def legal_commands(view: Dict[str, Any], rules: DataRegistry) -> List[GameAction
         raw = deploy_candidates(view, player, revision)
     elif phase == Phase.ACTION.name:
         raw = action_candidates(view, rules, player, revision)
+    elif phase in (Phase.AUGMENT_CHOICE.name, Phase.PENDING_CHOICE.name):
+        raw = choose_candidates(view, rules, player, revision)
     else:
         raw = []
     accepted = [action for action in _sorted_unique(raw) if validate(view, rules, action).accepted]

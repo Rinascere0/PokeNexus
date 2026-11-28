@@ -6,10 +6,11 @@ import unittest
 
 from nexus.core.actions import GameAction
 from nexus.core.constants import tile_id
+from nexus.core.engine.rules_engine import RulesEngine
 from nexus.core.engine.serialization import (
     CodecError, clone, clone_generic, encode, encode_generic, state_from_dict, state_hash, state_to_dict)
 from nexus.core.enums import ActionKind, ContentKind, Phase
-from tests.helpers import Harness
+from tests.helpers import Harness, duel
 
 
 def mid_game(seed=77):
@@ -59,7 +60,7 @@ class TestCodec(unittest.TestCase):
         """存档/读取不能改变任何事务后的哈希，否则回放校验会失败。整局逐步检查。"""
         h = Harness(seed=2718).start()
         step = 0
-        while h.state.phase == Phase.ACTION and step < 240:
+        while h.state.phase != Phase.FINISHED and step < 240:   # 含强化选择与待选择阶段
             player = h.state.active_player
             legal = [a for a in h.legal(player) if a.kind != ActionKind.END]
             action = legal[step % len(legal)] if legal else h.action(player, ActionKind.END)
@@ -69,6 +70,66 @@ class TestCodec(unittest.TestCase):
                 self.assertEqual(state_hash(restored), result.state_hash, "第 %d 步存档往返后哈希变化" % step)
             step += 1
         self.assertGreater(step, 60)
+
+
+class TestSaveInsideAChoicePhase(unittest.TestCase):
+    """在"强化三选一 / 待选择"进行到一半时存档：读档出来的新引擎接着走，与原引擎走得一模一样。"""
+    E3, F3, FAR = tile_id(4, 2), tile_id(5, 2), tile_id(8, 6)
+
+    def _run_both(self, h, picks):
+        """原引擎与"存档 → 读档"得到的新引擎各自依次提交 picks 里的选择，每一步的哈希都要相同。返回新引擎。"""
+        restored = RulesEngine(h.registry, state_from_dict(json.loads(json.dumps(state_to_dict(h.state)))))
+        self.assertEqual(restored.legal_commands(h.state.active_player), h.legal(h.state.active_player))
+        for pick in picks:
+            results = []
+            for engine in (h.engine, restored):
+                action = pick(engine.state)
+                action.expected_revision = engine.state.revision
+                results.append(engine.apply(action))
+                self.assertTrue(results[-1].accepted, results[-1].error_code)
+            self.assertEqual(results[1].state_hash, results[0].state_hash)
+        self.assertEqual(state_to_dict(restored.state), state_to_dict(h.state))
+        return restored
+
+    def test_saved_between_the_two_augment_picks(self):
+        h = Harness(5).arena()
+        h.auto_choices = False
+        h.set_round(1)
+        h.pass_round()
+        self.assertEqual(h.state.phase, Phase.AUGMENT_CHOICE)
+        first, second = h.state.augment.candidates[0][0], h.state.augment.candidates[1][1]
+        restored = self._run_both(h, [
+            lambda s: GameAction(0, s.revision, ActionKind.CHOOSE, route="augment", choice_ids=[first]),
+            lambda s: GameAction(1, s.revision, ActionKind.CHOOSE, route="augment", choice_ids=[second])])
+        state = restored.state
+        self.assertEqual((state.phase, state.augment), (Phase.ACTION, None))
+        self.assertEqual([list(p.augments) for p in state.players], [[first], [second]])
+
+    def test_saved_while_a_rift_choice_is_waiting(self):
+        h, pika, foe = duel("pikachu", "squirtle", self.E3, self.FAR)
+        h.auto_choices = False
+        h.set_content(self.F3, ContentKind.RIFT)
+        h.act_as(0, h.action(0, ActionKind.EXPLORE, unit_id=pika.id, target_tile=self.F3))
+        self.assertEqual(h.state.pending_choice.kind, "rift_augment")
+        picked = h.state.pending_choice.context["candidates"][1]
+        restored = self._run_both(h, [
+            lambda s: GameAction(0, s.revision, ActionKind.CHOOSE, route="rift", choice_ids=[picked])])
+        state = restored.state
+        self.assertEqual((state.phase, state.pending_choice, list(state.players[0].augments)),
+                         (Phase.ACTION, None, [picked]))
+
+    def test_saved_while_a_momentum_move_is_waiting(self):
+        h, pika, foe = duel("pikachu", "squirtle", self.E3, self.F3, red_hp=1)
+        h.auto_choices = False
+        h.set_ap(0, 10)
+        h.add_augment(0, "battle_momentum")
+        h.act_as(0, h.action(0, ActionKind.BASIC_ATTACK, unit_id=pika.id, target_tile=self.F3))
+        self.assertEqual(h.state.pending_choice.kind, "momentum_move")
+        option = h.state.pending_choice.context["options"][-1]
+        restored = self._run_both(h, [
+            lambda s: GameAction(0, s.revision, ActionKind.CHOOSE, route="momentum", choice_ids=[str(option)])])
+        state = restored.state
+        self.assertEqual((state.phase, state.pending_choice, state.units[pika.id].position), (Phase.ACTION, None, option))
 
 
 class TestStateHash(unittest.TestCase):

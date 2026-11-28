@@ -6,7 +6,7 @@ from ..enums import ContentKind, StatusKind
 from ..events import Ev
 from ..model_game import DelayedSkill
 from ..model_units import UnitState
-from . import board, damage, intel, status
+from . import augments, board, damage, intel, stability, status
 
 _TRAPS = (ContentKind.VOLTORB, ContentKind.DECOY)
 #: 格内容在事件里的叫法（陷阱不区分种类）
@@ -29,8 +29,7 @@ def resolve_content_hit(ctx, attacker: UnitState, tile: int) -> None:
     content.clear_content(attacker.owner)
     intel.note_tile_hit(state, attacker.owner, tile)         # 攻击者得知真实结果（裂隙以外都已清空）
     if kind == ContentKind.EMPTY:
-        if player.has_augment("void_within"):
-            player.augment_state["void_within"] = int(player.augment_state.get("void_within", 0)) + 1
+        augments.note_void_cleared(ctx, player)            # 空无之中
     elif kind in (ContentKind.ITEM, ContentKind.FRAGMENT):
         state.map_items.pop(tile, None)
     elif kind in _TRAPS:
@@ -62,6 +61,7 @@ def push(ctx, origin: int, target: UnitState, effect: Dict[str, Any],
     target.position = dest
     tile.occupant_id = target.id
     ctx.emit(Ev.PUSHED, unit_id=target.id, origin=origin, destination=dest)
+    stability.settle(ctx)                           # 推拉立即更新站位与控制
     return True
 
 

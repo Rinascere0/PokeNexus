@@ -79,6 +79,8 @@ def validate_ruleset(raw: Dict[str, Any], ruleset: Ruleset) -> None:
     growth = ruleset.growth
     check(len(growth["stage_xp_cost"]) >= 2 and len(growth["stage_fragment_cost"]) >= 2,
           "ruleset.growth 至少需要两段的 XP/碎片成本")
+    check("support_rp_threshold" in growth, "ruleset.growth 缺少 support_rp_threshold")
+    as_int(growth["support_rp_threshold"], "ruleset.growth.support_rp_threshold", 1)
     for name in ("ace", "resonance", "hegemony", "suppression"):
         check(name in ruleset.victory, "ruleset.victory 缺少 %s" % name)
     check(ruleset.augment_tiers == ("normal", "advanced", "final"), "ruleset.augment_tiers 必须是 normal/advanced/final")

@@ -104,7 +104,7 @@ def cast_skill(ctx, action) -> None:
             effects.resolve_content_hit(ctx, unit, tile)
         if target is not None and target is not unit:
             if pipeline.run_target_effects(ctx, unit, skill, target, origin, snapshot.direction,
-                                           skip, exposed_to):
+                                           skip, exposed_to, hit is not None and hit.intercepted):
                 dealt = True
             if target.owner != unit.owner:
                 intel.locate_unit(state, unit.owner, target)  # 攻击者得到真实结果：命中的是什么、在哪里

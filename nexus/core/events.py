@@ -43,9 +43,7 @@ class Ev(object):
     ROUND_ENDED = "round_ended"
     GAME_FINISHED = "game_finished"
     CHOICE_REQUIRED = "choice_required"
-    # 费用
-    AP_SPENT = "ap_spent"
-    EP_SPENT = "ep_spent"
+    # 资源
     AP_GAINED = "ap_gained"
     EP_RESTORED = "ep_restored"
     # 移动
@@ -75,7 +73,6 @@ class Ev(object):
     # 战斗
     ATTACK_LAUNCHED = "attack_launched"
     DAMAGE = "damage"
-    DAMAGE_BLOCKED = "damage_blocked"
     INTERCEPTED = "intercepted"
     COUNTER_ATTACKED = "counter_attacked"
     VIGILANCE_TRIGGERED = "vigilance_triggered"
@@ -107,6 +104,7 @@ class Ev(object):
     # 控制与胜利
     CLAIM_SET = "claim_set"
     CLAIM_LOST = "claim_lost"
+    CLAIM_FAILED = "claim_failed"
     CP_GAINED = "cp_gained"
     DECLARATION_MADE = "declaration_made"
     DECLARATION_CANCELLED = "declaration_cancelled"

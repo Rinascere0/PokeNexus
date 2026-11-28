@@ -21,8 +21,10 @@ _FIELD_TEXT = {"fire": "燃起了火焰", "wet": "变得潮湿", "grass": "长�
                "smoke": "被烟雾笼罩", "ice": "结了一层冰"}
 _FIELD_NOUN = {"fire": "火焰", "wet": "潮湿", "grass": "草场", "smoke": "烟雾", "ice": "冰面"}
 _WEATHER_TEXT = {"none": "天气恢复了正常", "rain": "开始下雨了", "sun": "阳光变得强烈"}
-_SOURCE_TEXT = {"partner": "找到伙伴", "resource": "获得资源", "ko": "击倒"}
-_HEAL_CAUSE = {"grass_field": "草场", "leech": "寄生吸取", "skill": "技能"}
+_SOURCE_TEXT = {"partner": "找到伙伴", "resource": "获得资源", "ko": "击倒", "relic": "遗迹共鸣",
+                "heal": "治疗累计", "intercept": "拦截累计", "final_resonance": "最终共鸣", "link": "融合链接"}
+_HEAL_CAUSE = {"grass_field": "草场", "leech": "寄生吸取", "skill": "技能", "card": "道具",
+               "last_stand": "背水一战", "link": "精神网络"}
 _RP_KIND = {"battle": "战斗", "explore": "探索", "growth": "成长", "control": "控制", "support": "支援"}
 
 

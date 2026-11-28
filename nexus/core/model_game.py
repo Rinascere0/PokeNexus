@@ -50,7 +50,8 @@ class FusionLink(object):
     unit_a: int
     unit_b: int
     round_established: int
-    last_triggered_round: int = 0
+    last_triggered_round: int = 0       # 最近一次触发的轮次（每轮最多触发一次）
+    last_action_id: int = 0             # 最近一次触发所在的事务（火翼：同一技能的每次命中都算一次触发）
 
 
 @dataclass

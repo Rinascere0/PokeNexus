@@ -23,7 +23,7 @@
 | **M0** 地基 | 骨架、枚举、RNG、数据文件与校验、素材管线、隔离测试 | T39（部分 T01） | ~2.5k 行（含 JSON） |
 | **M1** 核心与建局 | 状态模型、序列化/哈希、选秀、部署、地图生成、状态机、费用、移动、视野与情报、探索/唤醒、投影 | T01–T11 | ~3.5k 行 + 测试 ~1.5k |
 | **M2** 战斗 | 强袭与遭遇、目标解析、伤害公式、护盾/守住/异常、反击/拦截/警戒、范围与暗格、推动、天气与场地、连锁、延迟技能、战斗事件渲染 | T12–T21、T28、T37、T39 执行部分 | ~3k 行 + 测试 ~1.5k（实际：引擎 16 个模块 1983 行，测试 7 个文件 1485 行） |
-| **M3** 系统闭环 | 卡牌、成长（进化/辉石/专精/学习）、18 个强化、融合、控制、四条仪式与全灭、终局评分、紧急唤醒、完整轮始/轮末 | T22–T27、T29–T33、T38、T39 | ~3k 行 + 测试 ~1.5k |
+| **M3** 系统闭环 | 卡牌、成长（进化/辉石/专精/学习）、18 个强化、融合、控制、四条仪式与全灭、终局评分、紧急唤醒、完整轮始/轮末 | T22–T27、T29–T33、T38、T39 | ~3k 行 + 测试 ~1.5k（实际：新增 18 个模块 2265 行 + 既有代码净增 315 行；测试新增 9 个文件 2351 行、既有文件净增 177 行） |
 | **M4** 可玩 | PyQt5 全部界面、热座交接、规则 AI、存档与回放 | T34–T36、T40 | ~5k 行 + 测试 ~0.8k |
 | **M5** 收尾 | 100 局 AI 冒烟、性能、打包、文档、平衡统计 | 全量回归 | ~0.8k 行 |
 
@@ -147,15 +147,15 @@
 | 测试 ID | 测试文件 | 测试 ID | 测试文件 |
 |---|---|---|---|
 | T01 固定 seed 复现 | `tests/acceptance/test_m1_setup.py` | T21 状态刷新与免控 | `tests/acceptance/test_m2_area_status.py` |
-| T02 蛇形选秀 | 同上 | T22 满手抽卡/探索道具 | `tests/acceptance/test_m3_systems.py` |
-| T03 1000 seed 部署 | 同上 | T23 两阶段进化与辉石 | 同上 |
-| T04 费用与交替 | `tests/acceptance/test_m1_actions.py` | T24 进化分支与专精 | 同上 |
-| T05 拒绝不改状态 | 同上 | T25 强化轮次与裂隙 | 同上 |
+| T02 蛇形选秀 | 同上 | T22 满手抽卡/探索道具 | `tests/acceptance/test_m3_cards.py` |
+| T03 1000 seed 部署 | 同上 | T23 两阶段进化与辉石 | `tests/acceptance/test_m3_growth.py` |
+| T04 费用与交替 | `tests/acceptance/test_m1_actions.py` | T24 进化分支与专精 | 同上（`test_m3_growth`） |
+| T05 拒绝不改状态 | 同上 | T25 强化轮次与裂隙 | `tests/acceptance/test_m3_augments.py` |
 | T06 一方 End | 同上 | T26 共同进退与第六感 | 同上 |
 | T07 地形通行 | 同上 | T27 融合距离与次数 | 同上 |
 | T08 隐藏敌人碰撞 | 同上 | T28 雨天、潮湿、传导 | `tests/acceptance/test_m2_env.py` |
-| T09 情报隔离成对状态 | 同上 + `tests/test_isolation.py` | T29 遗迹占领与争议 | `tests/acceptance/test_m3_systems.py` |
-| T10 探索己方休眠 | 同上 | T30 王牌宣言 | 同上 |
+| T09 情报隔离成对状态 | 同上 + `tests/test_isolation.py` | T29 遗迹占领与争议 | `tests/acceptance/test_m3_control.py` |
+| T10 探索己方休眠 | 同上 | T30 王牌宣言 | `tests/acceptance/test_m3_victory.py` |
 | T11 探索敌方休眠 | 同上 | T31 团队/霸权/压制 | 同上 |
 | T12 强袭雷电球 | `tests/acceptance/test_m2_basic.py` | T32 全灭与同时全灭 | 同上 |
 | T13 强袭各类内容 | 同上 | T33 第 12 轮评分 | 同上 |
@@ -163,14 +163,20 @@
 | T15 休眠杰尼龟受击 | 同上 | T35 热座交接 | `tests/acceptance/test_ui.py` |
 | T16 免疫与双属性 | 同上 | T36 AI 完整对局 | `tests/acceptance/test_m4_app.py` |
 | T17 最低 1 与守住 | 同上 | T37 预知未来 | `tests/acceptance/test_m2_env.py` |
-| T18 护盾/守住/状态 | `tests/acceptance/test_m2_defense.py` | T38 紧急唤醒 | `tests/acceptance/test_m3_systems.py` |
+| T18 护盾/守住/状态 | `tests/acceptance/test_m2_defense.py` | T38 紧急唤醒 | `tests/acceptance/test_m3_control.py` |
 | T19 反击与拦截 | 同上 | T39 数据加载与执行 | `tests/test_data.py`（数据）+ `tests/acceptance/test_m2_skills.py`（执行） |
 | T20 范围多目标多陷阱 | `tests/acceptance/test_m2_area_status.py` | T40 UI 主流程 | `tests/acceptance/test_ui.py` |
 
-附加测试：`test_invariants.py`（AI 对 AI 随机对局，每个事务后断言 11 条不变量）、`test_perf.py`、`test_rng.py`、`test_isolation.py`、`test_serialization.py`；
+附加测试：不变量没有单独的测试文件——引擎在每个事务提交之前都断言全部不变量（`nexus/core/engine/invariants.py`），
+所以任何测试里的任何一步、以及随机对局里的每一步都在检查它们；计划中的 `test_perf.py`（M5）、以及 `test_rng.py`、`test_isolation.py`、`test_serialization.py`；
 M2 另有 `test_targeting.py`（六种形状的目标解析）、`test_m2_rules.py`（战斗命令的拒绝条件、伤害行动上限、击倒与奖励）、
 `test_m2_visibility.py`（事件可见性 + 随机对局中逐事件的泄露检查，实现见 `tools/random_smoke.py`）；
 `test_source_hygiene.py`（源码卫生：未使用的导入与残留，实现见 `tools/lint_source.py`）。
+M3 另有 `test_m3_growth_sources.py`（XP / RP 来源与去重、支援与拦截余量、RP 公开下界）、
+`test_m3_augment_effects.py`（18 个强化逐个的效果）、`test_m3_visibility.py`（强化选择与待选择的保密、私有状态、
+渲染规则覆盖、泄露检查器自测，另含 2 局以仪式结束的随机对局）；`test_serialization.py` 增加了"在选择阶段中间存档"的往返测试。
+T39 中"完整卡牌、强化、融合均能执行"的部分落在 `test_m3_cards.py`（每种卡）、`test_m3_augment_effects.py`（每种强化）、
+`test_m3_fusion.py`（每种链接）。
 
 ## 6. 工作方式
 

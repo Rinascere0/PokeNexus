@@ -61,10 +61,10 @@ class TestT01DeterministicSeed(unittest.TestCase):
             harness.start()
         hashes = []
         step = 0
-        while left.state.phase == Phase.ACTION and step < 400:
+        while left.state.phase != Phase.FINISHED and step < 400:
             for harness in (left, right):
                 player = harness.state.active_player
-                legal = [a for a in harness.legal(player) if a.kind != ActionKind.END]
+                legal = [a for a in harness.legal(player) if a.kind != ActionKind.END]   # 选择阶段只有 CHOOSE
                 action = legal[step % len(legal)] if legal else harness.action(player, ActionKind.END)
                 result = harness.engine.apply(action)
                 if result.accepted:

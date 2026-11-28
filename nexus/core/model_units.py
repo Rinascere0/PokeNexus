@@ -185,7 +185,7 @@ class UnitStatsSnapshot(object):
 
 @dataclass
 class UnitIntel(object):
-    """某个玩家对某个敌方单位的档案；键是该玩家视角下的匿名令牌（如 "T1"）。"""
+    """某个玩家对某个敌方单位的档案；按敌方单位 ID 存在 PlayerState.unit_intel，令牌见 token_by_unit。"""
     unit_id: int
     level: IntelLevel = IntelLevel.L0
     species_known: bool = False

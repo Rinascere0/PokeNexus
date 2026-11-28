@@ -1,6 +1,6 @@
 {
   "files": {
-    "augments.json": "80ac60875a836e2310ca1820fc56619888ded8ca8c74a88f46d44cb3d41ccfa9",
+    "augments.json": "f424640167b24304c1bd17e2af2100df360fdeb4a226b524ad071edd8c3887a5",
     "cards.json": "ad8166a1d8127cacffa4f0a2f570bb8ba57cf842f3a61eb3500d44fa589730eb",
     "fusions.json": "677f26123e6ed57f993132cd9121ed085b24f9482c4d4fc50e44bedfc196e10e",
     "map_standard.json": "9e195818a5c73f80e3c292e674ee2ff0c1d314fe71e31bb0958eb422824478f7",
@@ -9,5 +9,5 @@
     "species.json": "33afeeb0678ca2e8c3519bf2e89d7e8e2dd4d914f9eeca4826c7b9ae3f541b16",
     "type_chart.json": "ca42b5af1488503a5fe8de6c9ad931d391500c1a850f38be7410a7a0c18dedd4"
   },
-  "ruleset_hash": "1f43e4cba92bd5724f33ed7cabb99decac859c873c96dd3a87aed30f40256b3b"
+  "ruleset_hash": "907ac879b1a3ae51ed064d1d9d43540a36ae15ecca54d5bea035007f576aa94e"
 }

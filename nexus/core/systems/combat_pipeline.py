@@ -10,7 +10,7 @@ from ..enums import FieldKind, StatusKind
 from ..events import Ev
 from ..model_units import UnitState
 from . import combat_effects as effects
-from . import damage, environment, intel, status
+from . import damage, environment, fusion, growth, intel, status
 
 
 def _spec(skill, effect: Dict[str, Any]) -> damage.AttackSpec:
@@ -20,8 +20,11 @@ def _spec(skill, effect: Dict[str, Any]) -> damage.AttackSpec:
 
 
 def run_target_effects(ctx, caster: UnitState, skill, target: UnitState, origin: int,
-                       direction: Optional[int], skip: Set[int], exposed_to: Set[int]) -> bool:
+                       direction: Optional[int], skip: Set[int], exposed_to: Set[int],
+                       intercepted: bool = False) -> bool:
     """对一个单位目标执行"命中"效果。返回是否造成了直接伤害。
+
+    ``intercepted``：这一发是被该单位拦截下来的——它承受的 HP 损失计入"拦截"的支援余量。
 
     ``skip``：收集本次不得反击的目标；``exposed_to``：收集得知施法者身份与位置的玩家。
     """
@@ -40,6 +43,8 @@ def run_target_effects(ctx, caster: UnitState, skill, target: UnitState, origin:
             info = damage.strike(ctx, caster, target, _spec(skill, effect))
             ctx.source_unit_id = caster.id
             dealt = True
+            if intercepted:
+                growth.note_intercept(ctx, target, int(info["hp_loss"]))
             if was_dormant and not target.is_defeated:
                 from .combat_delayed import force_wake
                 force_wake(ctx, target)
@@ -97,7 +102,8 @@ def tile_effects(ctx, caster: UnitState, skill, tile: int) -> None:
         if effect.get("on") != "hit_tile":
             continue
         if effect["op"] == "field":
-            environment.set_field(ctx, tile, _field(effect), caster.owner, caster.id)
+            kind = fusion.replace_field(ctx, caster, _field(effect))     # 绿洲链接：潮湿改为草场
+            environment.set_field(ctx, tile, kind, caster.owner, caster.id)
 
 
 def clear_fields(ctx, kind: FieldKind) -> None:

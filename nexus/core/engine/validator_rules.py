@@ -1,4 +1,10 @@
-"""按阶段的校验规则：选秀、部署、行动。全部只读 PlayerView。"""
+"""行动阶段的校验规则（另含选秀、部署）。全部只读 PlayerView。
+
+行动分三类：
+- 玩家层面的行动（抽卡、链接、宣言、紧急唤醒、用卡）：不经过单位检查
+- 指定单位的行动：先做通用检查（存在、激活、未睡眠、费用），再按种类检查目标
+- 结束轮次
+"""
 
 from typing import Any, Dict
 
@@ -6,8 +12,11 @@ from ..actions import GameAction, ValidationResult
 from ..constants import manhattan, neighbors
 from ..data.registry import DataRegistry
 from ..enums import ActionKind
-from .costs import compute_cost
+from .costs import PLAYER_KINDS, compute_cost
+from .validator_cards import validate_discard_for_energy, validate_play_card
 from .validator_combat import validate_basic_attack, validate_skill
+from .validator_growth import validate_evolve, validate_learn, validate_specialize, validate_unequip
+from .validator_meta import validate_claim, validate_player_action
 from .viewutil import check_path, move_budget, own_unit, scout_range, scout_target_problem
 
 
@@ -60,6 +69,16 @@ def _explore_problem(view: Dict[str, Any], unit: Dict[str, Any], tile: Any, orig
     return ""
 
 
+#: 指定单位、带额外规则的行动：(view, rules, unit, action) → (错误码, 费用, 预览)
+_UNIT_RULES = {
+    ActionKind.EVOLVE: validate_evolve,
+    ActionKind.UNEQUIP_EVIOLITE: validate_unequip,
+    ActionKind.SPECIALIZE: validate_specialize,
+    ActionKind.LEARN: validate_learn,
+    ActionKind.DISCARD_FOR_ENERGY: validate_discard_for_energy,
+}
+
+
 def validate_action(view: Dict[str, Any], rules: DataRegistry, action: GameAction) -> ValidationResult:
     kind = action.kind
     you = view["you"]
@@ -75,6 +94,10 @@ def validate_action(view: Dict[str, Any], rules: DataRegistry, action: GameActio
         if you["ap"] < cost.ap:
             return ValidationResult.reject("NOT_ENOUGH_AP")
         return ValidationResult.accept(cost, {"deck_count": view["cards"]["deck_count"]})
+    if kind == ActionKind.PLAY_CARD:                 # 是否指定单位由卡牌种类决定
+        return validate_play_card(view, rules, action)
+    if kind in PLAYER_KINDS:                         # 链接、宣言、紧急唤醒：不归属单位
+        return validate_player_action(view, rules, action)
 
     unit = own_unit(view, action.unit_id)
     if unit is None:
@@ -89,7 +112,12 @@ def validate_action(view: Dict[str, Any], rules: DataRegistry, action: GameActio
     position = unit["position"]
     target = action.target_tile
     preview = {}  # type: Dict[str, Any]
-    if kind == ActionKind.BASIC_ATTACK:
+    if kind in _UNIT_RULES:
+        problem, rule_cost, preview = _UNIT_RULES[kind](view, rules, unit, action)
+        cost = rule_cost if rule_cost is not None else cost
+        if problem:
+            return ValidationResult.reject(problem)
+    elif kind == ActionKind.BASIC_ATTACK:
         problem, preview = validate_basic_attack(view, rules, unit, action)
         if problem:
             return ValidationResult.reject(problem)
@@ -136,6 +164,10 @@ def validate_action(view: Dict[str, Any], rules: DataRegistry, action: GameActio
         if partner is None or partner["life"] != "DORMANT":
             return ValidationResult.reject("ILLEGAL_TARGET")
         preview = {"tile": target, "unit_id": partner["id"]}
+    elif kind == ActionKind.CLAIM:
+        problem, preview = validate_claim(view, unit)
+        if problem:
+            return ValidationResult.reject(problem)
     elif kind == ActionKind.CHARGE:
         if int(unit["ep"]) >= int(unit["max_ep"]):
             return ValidationResult.reject("NO_VALID_TARGET")

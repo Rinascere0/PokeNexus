@@ -4,7 +4,7 @@ from ..constants import direction_between
 from ..enums import ContentKind, IntelLevel
 from ..events import Ev
 from ..model_units import UnitState
-from ..systems import growth, intel
+from ..systems import augments, growth, intel
 from .context import RuleContext, RuleError
 from .handlers import awaken
 
@@ -27,8 +27,7 @@ def explore_tile(ctx: RuleContext, unit: UnitState, tile: int) -> None:
     if kind == ContentKind.EMPTY:
         content.clear_content()
         player.stats.explores += 1
-        if player.has_augment("void_within"):
-            player.augment_state["void_within"] = int(player.augment_state.get("void_within", 0)) + 1
+        augments.note_void_cleared(ctx, player)           # 空无之中
         ctx.emit(Ev.EXPLORED, content="empty", cleared=True, **base)
         return
 
@@ -67,6 +66,7 @@ def explore_tile(ctx: RuleContext, unit: UnitState, tile: int) -> None:
             ctx.emit(Ev.EXPLORED, content="item", cleared=True, **base)
         else:
             # 手牌已满：道具留在格内，探索者得 L3，之后可再来取
+            player.stats.explores += 1
             record = intel.get_tile_record(player, tile)
             record.level = IntelLevel.L3
             record.content_kind = ContentKind.ITEM
@@ -104,5 +104,6 @@ def explore_tile(ctx: RuleContext, unit: UnitState, tile: int) -> None:
         return
 
     if kind == ContentKind.RIFT:
-        raise RuleError("NOT_IMPLEMENTED", "裂隙强化三选一在 M3 实现")
+        augments.open_rift(ctx, unit, tile)                # 三选一（待选择）或 1 碎片
+        return
     raise RuleError("RULE_EXCEPTION", "未知的格内容：%r" % (kind,))

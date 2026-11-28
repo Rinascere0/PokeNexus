@@ -14,7 +14,7 @@ from ..constants import TILE_COUNT, manhattan, neighbors
 from ..enums import FieldKind, Weather
 from ..events import Ev
 from ..model_units import UnitState
-from . import board, damage
+from . import board, damage, stability
 
 #: 传导钩子（M3 的导电网络链接注册）：(ctx, caster, target) → True 表示已由链接替代普通传导
 CONDUCTION_HOOKS = []  # type: List
@@ -109,6 +109,7 @@ def _relocate_from_ice(ctx, tile: int) -> None:
     place_unit(state, unit, candidates[0])
     ctx.emit(Ev.MOVED, unit_id=unit.id, path=[], destination=unit.position,
              reason="ice_melted", origin=origin)
+    stability.settle(ctx)
 
 
 def round_end(ctx) -> None:
