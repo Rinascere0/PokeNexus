@@ -14,7 +14,7 @@ from ..data.registry import DataRegistry
 from ..events import Ev, GameEvent, ViewerEvent
 from ..model_game import GameState
 from ..systems import intel as intel_mod
-from .render_util import ROLE_TEXT, player_name, sees, unit_label
+from .render_util import ROLE_TEXT, player_name, sees, type_text, unit_label
 from .render_systems import ROUTE_TEXT
 
 _DIRECTION_TEXT = ("上方", "左边", "右边", "下方")
@@ -96,7 +96,7 @@ def scout_text(state: GameState, registry: DataRegistry, viewer: int, data: Dict
     if data.get("unit_token"):
         text += "；发现敌方单位 %s" % data["unit_token"]
         if data.get("types"):
-            text += "（%s·%s）" % ("/".join(data["types"]), ROLE_TEXT.get(data.get("role"), ""))
+            text += "（%s·%s）" % (type_text(data["types"]), ROLE_TEXT.get(data.get("role"), ""))
         if data.get("species_known"):
             for uid, token in state.players[viewer].token_by_unit.items():
                 if token == data["unit_token"]:
@@ -153,7 +153,7 @@ def _explored(state: GameState, registry: DataRegistry, viewer: int, ev: GameEve
         brief = registry.species[state.units[data["unit_id"]].base_species_id]
         return ViewerEvent(ev.kind, "%s 在 %s 被探测：对方单位在其%s（%s·%s）" % (
             unit_label(state, registry, viewer, data["target_unit"]), where, where_from,
-            "/".join(t.name for t in brief.types), ROLE_TEXT.get(brief.role.name.lower(), "")),
+            type_text(brief.types), ROLE_TEXT.get(brief.role.name.lower(), "")),
             dict(data), state.revision)
     if data.get("cleared"):                              # 别人只知道哪一格被清理了，不知道原来有什么
         return ViewerEvent(ev.kind, "%s 已被清理" % where, {"tile": data["tile"], "cleared": True},

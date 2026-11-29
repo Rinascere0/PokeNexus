@@ -8,8 +8,29 @@
 
 ## [Unreleased]
 
+> 版本号从 M4 起随里程碑递增（`nexus/__init__.py` 的 `__version__` 现为 `0.4.0`）。M0–M3 从未赋予过版本号，
+> 它们的变更一直累积在这里，原样保留；存档与回放能不能通用看 `schema_version` 与 `rulesetHash`，不看这个版本号。
+
+### M4 · 可玩（2026-11-29，版本 0.4.0）
+
+界面、热座交接、规则 AI、存档与回放。第一次有"对局之外"的东西：
+
+- **界面**（`nexus/presentation/`，PyQt5）：主菜单、新对局对话框、选秀屏、部署屏、交接遮罩、对局屏（棋盘、顶栏、
+  胜利进度、单位面板、行动栏、手牌、日志、可以展开的情报手册）、强化 / 裂隙 / 各类选择的对话框、确认气泡、
+  结算屏、回放屏、设置与开发菜单。其中不依赖 Qt 的六个模块（界面模型、选目标、各类文字表、设置）可以单独取走。
+- **规则 AI**（`nexus/ai/`）：只凭该玩家自己的投影、公开定义与引擎给出的合法命令做决定；权重在 `nexus/ai/ai_weights.json`。
+- **对局控制器、存档、回放**（`nexus/app/`）：`MatchController` 决定"现在谁是观看者、给谁看什么"，热座换人必经交接；
+  存档原子写、加载校验；回放从头重放并逐步比对哈希，全知回放只对已结束的对局开放。
+- **对局选项**：建局时可以设定双方的"自动拦截"开关（规则书第 8 节的玩家规则设置），它参与状态哈希，
+  随存档与回放一起保存（`RulesEngine.new_game(registry, seed, options)`）。
+- **开发工具**：`tools/ai_batch.py`（无界面批量对局 → CSV）、`tools/replay_cli.py`（命令行校验回放 / 存档）、
+  `tools/ui_snapshot.py`（界面截图）；`tools/lint_source.py` 新增几类残留的检查。
+
 ### 变更（规则数据）
 
+- M4：`cards.json` 的 11 张卡、`fusions.json` 的 6 个链接各新增 `desc`——给玩家看的效果说明（取自规则书 §6、§7、§9），
+  仅显示、不参与逻辑；卡牌与链接的 `desc` 现为必填（空白也拒绝加载）。数值与 ID 都没有变。
+  **`rulesetHash` 随之变化**（`907ac879…` → `6ea6d725…`）；M4 之前没有存档或回放，所以没有东西依赖旧值。
 - `augments.json`：18 个强化各新增 `desc`——给玩家看的说明文字（强化三选一界面显示用），仅显示、不参与逻辑。
   强化 ID、分池、指定单位数、数值都没有变。**`rulesetHash` 仍然随之变化**（`1f43e4cb…` → `907ac879…`），
   因为它覆盖全部数据文件；目前还没有存档或回放依赖旧值。
@@ -79,6 +100,23 @@
   `SKILL_SLOTS_FULL`、`EXCLUSIVE_SKILL`、`NO_DAMAGE_SKILL`、`ILLEGAL_POSITION`、`WRONG_CHOICE`、`ILLEGAL_CHOICE`、
   `LINK_REQUIREMENTS`、`ALREADY_USED`、`WRONG_ROUND`、`ALREADY_DECLARED`、`DECLARE_NOT_READY`、`RELIC_CONTESTED`。
   既有的错误码没有一个被改名或删除。完整列表见 `docs/design/01_ARCHITECTURE.md` 第 8 节。
+
+### M4 · 可玩（引擎行为）
+
+规则本身没有变。为了给界面、AI、存档与回放提供入口，引擎门面与投影有下面这些变化：
+
+- 新增 `RulesEngine.command_options(player)`（`legal_options`）：合法命令连同引擎算好的最终费用（`CommandOption`）。
+  界面列按钮、AI 打分都只用它，不自己再算费用；`legal_commands` 现在由它导出。
+- 新增 `RulesEngine.spectator_view()`（全知视图，`engine/spectator.py`）：只在对局结束后提供，未结束时抛错。
+  它不是 `PlayerView`，不能发给任何一侧的玩家或 AI。
+- 新增 `engine/forecast.py`：已知信息下的预览——技能覆盖哪些格、对已知目标的伤害范围。只读投影，不接触真值。
+- 历史里每条记录的哈希现在在**切换行动者之后**计算。此前在切换之前算：两份只差"轮到谁"的状态有同一个哈希，
+  回放与存档的哈希校验发现不了"行动者错了"。`state_hash()` 本身的算法与取值没有变。
+- 修复：`result.route` 用真值判断枚举，路线"王牌觉醒"（枚举值为 0）在投影里被写成 `null`。
+- 修复：`GUARD`（警戒）多发一条 `action_started(action="guard")` 事件；引擎统一发出的"X：警戒"事件保留。
+- 事件文字里的属性名由英文键改为中文（`fire/flying` → `火/飞行`）：侦察到的单位、探索到的敌方休眠单位、
+  可见敌人的标签。渲染规则（谁看得见哪条事件）没有变。
+- 玩家投影里的手牌（`you.hand[*]`）新增 `desc`（卡牌数据里的效果说明）。
 
 ### 裁定补充
 

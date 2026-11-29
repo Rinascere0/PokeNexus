@@ -190,9 +190,10 @@ def _charge(ctx: RuleContext, action: GameAction, _v: ValidationResult) -> None:
 
 @register(ActionKind.GUARD)
 def _guard(ctx: RuleContext, action: GameAction, _v: ValidationResult) -> None:
+    """警戒：预设相邻的反应区（本轮内第一个走进四邻的敌人会遭到一次普通反击）。
+    这条命令自己的"红方：警戒"事件由引擎统一发出（带单位），这里不再另发一条。"""
     unit = ctx.state.units[action.unit_id]  # type: ignore[arg-type]
     unit.vigilance = True
-    ctx.emit(Ev.ACTION_STARTED, action="guard", unit_id=unit.id)
 
 
 @register(ActionKind.END)

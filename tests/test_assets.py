@@ -13,6 +13,11 @@ TOOL = os.path.join(ROOT, "tools", "build_assets.py")
 SPECIES_JSON = os.path.join(ROOT, "nexus", "core", "data", "json", "species.json")
 
 
+def _read(path, mode="rb"):
+    with open(path, mode, **({} if "b" in mode else {"encoding": "utf-8"})) as stream:
+        return stream.read()
+
+
 def _load_tool():
     spec = importlib.util.spec_from_file_location("build_assets", TOOL)
     module = importlib.util.module_from_spec(spec)
@@ -24,10 +29,10 @@ def _load_tool():
 class TestAssets(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.manifest = json.load(open(os.path.join(ASSETS, "manifest.json"), encoding="utf-8"))
+        cls.manifest = json.loads(_read(os.path.join(ASSETS, "manifest.json"), "r"))
 
     def test_manifest_matches_species_data(self):
-        wanted = sorted(item["id"] for item in json.load(open(SPECIES_JSON, encoding="utf-8"))["species"])
+        wanted = sorted(item["id"] for item in json.loads(_read(SPECIES_JSON, "r"))["species"])
         self.assertEqual(sorted(self.manifest["sprites"]), wanted)
         self.assertEqual(sorted(self.manifest["icons"]), wanted)
         self.assertEqual(len(wanted), 31)
@@ -82,8 +87,8 @@ class TestAssets(unittest.TestCase):
             built = module.build(module.DEFAULT_SRC, out)
             self.assertEqual(built, self.manifest, "重复构建的清单应与已提交的清单一致")
             for sid, entry in built["sprites"].items():
-                fresh = open(str(out / entry["file"]), "rb").read()
-                committed = open(os.path.join(ASSETS, entry["file"]), "rb").read()
+                fresh = _read(str(out / entry["file"]))
+                committed = _read(os.path.join(ASSETS, entry["file"]))
                 self.assertEqual(fresh, committed, "条带图应逐字节一致：%s" % sid)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)

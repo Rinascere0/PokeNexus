@@ -2,6 +2,7 @@
 
 import copy
 import json
+import random
 import unittest
 
 from nexus.core.actions import GameAction
@@ -10,7 +11,7 @@ from nexus.core.engine.rules_engine import RulesEngine
 from nexus.core.engine.serialization import (
     CodecError, clone, clone_generic, encode, encode_generic, state_from_dict, state_hash, state_to_dict)
 from nexus.core.enums import ActionKind, ContentKind, Phase
-from tests.helpers import Harness, duel
+from tests.helpers import Harness, duel, registry
 
 
 def mid_game(seed=77):
@@ -166,6 +167,27 @@ class TestStateHash(unittest.TestCase):
     def test_hash_is_stable_across_processes_runs(self):
         # 同一进程内两次构造同一 seed 的局面，哈希一致（跨进程的保证来自枚举按名字、集合排序）
         self.assertEqual(state_hash(mid_game(5).state), state_hash(mid_game(5).state))
+
+    def test_every_history_entry_hashes_the_state_after_its_whole_transaction(self):
+        """历史里每一条的哈希 = 那次事务全部做完之后的状态：包括行动者的切换，以及随之自动执行的
+        轮始 / 轮末事务。存档与回放的哈希链靠它——哈希曾算在切换行动者之前，读档后链就对不上。"""
+        engine = RulesEngine.new_game(registry(), 3)
+        picker = random.Random(11)
+        switched = automatic = 0
+        for _step in range(600):
+            actor = engine.state.active_player
+            entries = len(engine.state.history)
+            result = engine.apply(picker.choice(engine.legal_commands(actor)))
+            self.assertTrue(result.accepted)
+            self.assertEqual(result.state_hash, state_hash(engine.state))
+            self.assertEqual(engine.state.history[-1].hash, result.state_hash)
+            switched += int(engine.state.active_player != actor)
+            automatic += int(len(engine.state.history) > entries + 1)
+            if engine.state.phase == Phase.FINISHED:
+                break
+        self.assertEqual(engine.state.phase, Phase.FINISHED)
+        self.assertGreater(switched, 50)
+        self.assertGreaterEqual(automatic, 11)      # 每个轮末 / 轮始都由引擎自动执行
 
 
 class TestMalformedInput(unittest.TestCase):

@@ -13,13 +13,14 @@
 
 from typing import Any, Dict, List, Optional
 
-from ..actions import ActionKind, ActionResult, Cost, GameAction, ValidationResult
+from ..actions import (
+    ActionKind, ActionResult, CommandOption, Cost, GameAction, ValidationResult)
 from ..data.registry import DataRegistry
 from ..enums import Phase
 from ..events import Ev, GameEvent, ViewerEvent
 from ..model_game import GameState, HistoryEntry, LogEntry
 from . import setup
-from .candidates import legal_commands
+from .candidates import legal_commands, legal_options
 from .context import RuleContext, RuleError, RuleOverflow
 from .handlers import HANDLERS
 from .invariants import check as check_invariants
@@ -28,8 +29,12 @@ from .render import render_events
 from .round_system import end_round, start_round
 from .serialization import clone, state_hash
 from .setup import SetupError
+from .spectator import build_spectator_view
 from .validator import validate
+from .wiring import install as _install_hooks
 from ..systems import augments, endgame, stability, visibility
+
+_install_hooks()   # 把各子系统挂到引擎钩子上（导入本模块即完成一次）
 
 ACTION_NAMES = {
     ActionKind.DRAFT_PICK: "选秀", ActionKind.DEPLOY: "部署", ActionKind.MOVE: "移动",
@@ -44,9 +49,6 @@ ACTION_NAMES = {
 PLAYER_NAMES = ("蓝方", "红方")
 _AUTO_PHASES = (Phase.ROUND_START, Phase.ROUND_END)
 
-from .wiring import install as _install_hooks  # noqa: E402  (放在后面：wiring 依赖上面已导入的模块)
-_install_hooks()
-
 
 class RulesEngine(object):
     MAX_AUTO_TRANSACTIONS = 64   # 自动阶段的安全上限（12 轮远用不到）
@@ -58,15 +60,41 @@ class RulesEngine(object):
         self.last_before = [dict() for _ in state.players]   # 那次 apply 之前的可见性快照
 
     @classmethod
-    def new_game(cls, registry: DataRegistry, seed: int = 0) -> "RulesEngine":
-        return cls(registry, setup.new_state(registry, seed))
+    def new_game(cls, registry: DataRegistry, seed: int = 0,
+                 options: Optional[Dict[str, Any]] = None) -> "RulesEngine":
+        """开一局。``options`` 是建局时定下、之后不再改动的对局选项：
+        ``{"intercept_enabled": [蓝, 红]}``——自动拦截是玩家规则设置，它参与状态哈希，
+        所以只能在这里设定，并随存档与回放一起保存。"""
+        state = setup.new_state(registry, seed)
+        intercept = (options or {}).get("intercept_enabled")
+        if intercept is not None:
+            flags = [bool(flag) for flag in intercept]
+            if len(flags) != len(state.players):
+                raise ValueError("intercept_enabled 需要每个玩家一项")
+            state.intercept_enabled = flags
+        return cls(registry, state)
 
     # ------------------------------------------------------------------ 只读
     def view_for(self, player: int) -> Dict[str, Any]:
         return build_view(self.state, self.registry, player)
 
+    def spectator_view(self) -> Dict[str, Any]:
+        """全知视图（双方的全部真值）。只在对局结束后提供；回放里的全知视角由回放服务在
+        校验完终局之后直接调用 ``spectator.build_spectator_view``。"""
+        if self.state.phase != Phase.FINISHED:
+            raise RuntimeError("对局尚未结束：不提供全知视图")
+        return build_spectator_view(self.state, self.registry)
+
+    def options(self) -> Dict[str, Any]:
+        """本局的对局选项（建局时设定，随存档与回放保存）。"""
+        return {"intercept_enabled": [bool(flag) for flag in self.state.intercept_enabled]}
+
     def legal_commands(self, player: int) -> List[GameAction]:
         return legal_commands(self.view_for(player), self.registry)
+
+    def command_options(self, player: int) -> List[CommandOption]:
+        """合法命令及其费用（界面列按钮、AI 打分用）。"""
+        return legal_options(self.view_for(player), self.registry)
 
     def validate_action(self, action: GameAction) -> ValidationResult:
         view = build_view(self.state, self.registry, action.actor_player)
@@ -157,11 +185,12 @@ class RulesEngine(object):
         state.history.append(HistoryEntry(
             revision=state.revision, action_id=state.action_id,
             actor=actor if action is not None else None, kind=kind_name,
-            action=action.to_dict() if action is not None else None, hash=state_hash(state)))
+            action=action.to_dict() if action is not None else None, hash=""))
         state.log.append(LogEntry(state.revision, state.round,
                                   self._public_text(actor, action, phase_before)))
         if action is not None:
             self._advance(actor, phase_before)
+        state.history[-1].hash = state_hash(state)   # 切换行动者也是这次事务的一部分：哈希在它之后算
 
     def _pay(self, actor: int, action: GameAction, cost: Cost) -> None:
         state = self.state

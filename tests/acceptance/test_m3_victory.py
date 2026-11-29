@@ -86,7 +86,10 @@ class TestT30AceDeclaration(unittest.TestCase):
         self.assertEqual(h.events_of(1, "declaration_completed"), [{"player": 0, "route": "ace"}])
         self.assertEqual((h.legal(0), h.engine.apply(h.action(0, ActionKind.END)).error_code),
                          ([], "WRONG_PHASE"))
-        self.assertEqual(h.view(1)["result"]["winner"], 0)                 # 对局结束后结果对双方可见
+        for player in (0, 1):                                               # 对局结束后结果对双方可见，路线也要写对
+            self.assertEqual((h.view(player)["result"]["winner"], h.view(player)["result"]["route"]), (0, "ace"))
+        # 王牌路线的枚举值是 0：投影里不能把它当成"没有路线"（结算屏靠它写出"路线「王牌觉醒」"）
+        self.assertEqual(h.engine.spectator_view()["result"]["route"], "ace")
 
     def test_moving_off_the_relic_cancels_and_a_new_declaration_can_be_made(self):
         h, pika, foe = ace_table()

@@ -49,6 +49,11 @@ class TestCheckerFindsLeftovers(unittest.TestCase):
             "name = skill.element.name if skill.element else None\n": "对 .element 用真值判断",
             "if skill.element:\n    pass\n": "对 .element 用真值判断",
             "if not spec.element and flag:\n    pass\n": "对 .element 用真值判断",
+            "route = result.route.name if result.route else None\n": "对 .route 用真值判断",
+            "if result.winner:\n    pass\n": "对 .winner 用真值判断",
+            "x = [t for t in tiles if content.field]\n": "对 .field 用真值判断",
+            "import sys\nNAME = 1\nimport os\nprint(os.sep, sys.argv)\n": "文件中间的导入",
+            "import sys\ntry:\n    pass\nfinally:\n    pass\nimport os\nprint(os.sep, sys.argv)\n": "文件中间的导入",
         }
         for source, expected in cases.items():
             with self.subTest(source=source):
@@ -58,8 +63,17 @@ class TestCheckerFindsLeftovers(unittest.TestCase):
 
     def test_explicit_comparisons_on_element_are_fine(self):
         for source in ("if skill.element is not None:\n    pass\n", "if skill.element == ElementType.NORMAL:\n    pass\n",
-                       "if skill.element is None or flag:\n    pass\n"):
+                       "if skill.element is None or flag:\n    pass\n", "value = flag or result.route\n"):
             self.assertEqual(scan_snippet(source), [], source)
+
+    def test_string_routes_and_view_fields_are_not_enums(self):
+        """`GameAction.route` 是字符串；界面层里 `TileModel.field` 是字典：对它们做真值判断没有问题。
+        同一个 `.field` 换到引擎里就是 `FieldKind`，照样要报。"""
+        for name, source in (("nexus/core/actions.py", 'key = (action.route or "", other.action.route or "")\n'),
+                             ("nexus/presentation/board.py", "return [t for t in model.tiles if t.field]\n")):
+            self.assertEqual(scan_snippet(source, name), [], source)
+        findings = scan_snippet("return [t for t in state.tiles if t.field]\n", "nexus/core/engine/x.py")
+        self.assertEqual(findings[:1], ["对 .field 用真值判断（0 也是它的有效取值；要比较就写 `is not None` 或 `== …`）"])
 
 
 class TestCheckerAcceptsLegitimateCode(unittest.TestCase):
@@ -90,3 +104,17 @@ class TestCheckerAcceptsLegitimateCode(unittest.TestCase):
     def test_aggregate_reexport_module_is_skipped(self):
         findings = scan_snippet("from .enums import Phase, Terrain\n", "nexus/core/model.py")
         self.assertEqual(findings, [])
+
+    def test_late_imports_are_fine_in_scripts_and_functions(self):
+        """脚本先改 sys.path 再导入（带 noqa）、函数内部导入、模块文档字符串之后的导入：都不算问题；
+        同样的后置导入在 nexus/ 下即使写了 noqa 也不行。"""
+        for name, source in (
+                ("tools/tool.py", "import sys\nsys.path.insert(0, '.')\nimport nexus  # noqa: E402\n"),
+                ("nexus/core/x.py", "import os\n\n\ndef later():\n    import sys\n    return sys.argv, os.sep\n"),
+                ("nexus/core/x.py", '"""文档字符串"""\nimport os\nimport sys\nprint(sys.argv, os.sep)\n'),
+                ("nexus/core/x.py", "from . import a  # noqa: F401  (导入即注册)\nif a.READY:\n    a.run()\n")):
+            with self.subTest(source=source):
+                self.assertEqual(scan_snippet(source, name), [])
+        strict = scan_snippet("import sys\nNAME = 1\nimport os  # noqa\nprint(os.sep, sys.argv)\n", "nexus/core/x.py")
+        self.assertEqual(len(strict), 1, strict)
+        self.assertTrue(strict[0].startswith("文件中间的导入"), strict)

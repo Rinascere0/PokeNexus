@@ -8,18 +8,22 @@
 
 import importlib.util
 import os
+import re
 import unittest
 
+from nexus.app.match_controller import ControllerState as S, MatchController
 from nexus.core.actions import ActionKind
 from nexus.core.constants import tile_id
 from nexus.core.data.registry import DataRegistry
 from nexus.core.engine.render import RULES, _render
+from nexus.core.engine.render_util import TYPE_TEXT, type_text
 from nexus.core.engine.serialization import state_hash
-from nexus.core.enums import ContentKind, Phase
+from nexus.core.enums import ContentKind, ElementType, Phase
 from nexus.core.events import Ev, GameEvent, ViewerEvent
-from tests.helpers import Harness, duel
+from tests.helpers import CuriousAgent, Harness, duel, registry
 
 E3, E4, D3, F3 = tile_id(4, 2), tile_id(4, 3), tile_id(3, 2), tile_id(5, 2)
+C3, H3 = tile_id(2, 2), tile_id(7, 2)
 FAR = tile_id(8, 6)
 
 
@@ -215,6 +219,55 @@ class TestLeakCheckerCoversTheNewEvents(unittest.TestCase):
                 self.assertLess(steps, 3000)
                 self.assertEqual((engine.state.phase.name, engine.state.result.reason), ("FINISHED", "RITUAL"),
                                  "这个 seed 不再以仪式结束：换一个")
+
+
+class TestEventTextIsWrittenForPlayers(unittest.TestCase):
+    """日志是写给人看的：事件文字与公共日志里不许出现内部名字（英文的属性名、行动名……）。
+    以前这里会写出"敌方T1（FIGHTING·攻击）""（ROCK/GROUND·防御）""蓝方：guard"。"""
+    WORD = re.compile(r"[A-Za-z]{3,}")          # HP / EP / XP / RP / AP / T1 这些缩写不在其列
+
+    def test_an_enemy_is_described_with_chinese_type_and_role_names(self):
+        h, pika, squirt = duel("pikachu", "squirtle", E3, H3)           # 杰尼龟离得远：看不见
+        h.set_dormant(squirt.id, F3)                                     # 藏进皮卡丘旁边的暗格
+        h.set_actor(0)
+        h.refresh_vision()
+        for _ in range(2):                                               # 侦察两次：线索 → 识别（属性 / 定位）
+            h.act(h.action(0, ActionKind.SCOUT, unit_id=pika.id, target_tile=F3))
+            h.set_actor(0)
+            h.set_ap(0, 9)
+        self.assertEqual(h.texts_of(0)[-1], "侦察 F3：生命；发现敌方单位 T1（水·防御）")
+
+        h, pika, squirt = duel("pikachu", "squirtle", C3, F3)           # 相距 3：出手之前互不知情
+        h.act(h.action(0, ActionKind.SKILL, unit_id=pika.id, skill_id="thunder_shock", target_tile=F3))
+        self.assertIn("对 敌方T1（水·防御） 造成 3 点伤害", h.texts_of(0))
+
+    def test_guard_is_announced_once_by_its_chinese_name(self):
+        h, riolu, squirt = duel("riolu", "squirtle", E3, F3)
+        h.act(h.action(0, ActionKind.GUARD, unit_id=riolu.id))
+        self.assertEqual((h.texts_of(0), h.texts_of(1)), (["蓝方：警戒"], ["蓝方：警戒"]))
+
+    def test_type_text_names_every_element(self):
+        self.assertEqual(type_text([ElementType.FIGHTING, ElementType.FLYING]), "格斗/飞行")
+        self.assertEqual(type_text(["rock", "ground"]), "岩石/地面")
+        self.assertEqual(type_text([]), "")
+        self.assertEqual(type_text(["cosmic"]), "cosmic")                # 表里没有的属性原样写出
+        self.assertEqual(set(TYPE_TEXT), set(t.name.lower() for t in ElementType))
+
+    def test_two_whole_games_of_event_text_and_the_public_log_contain_no_english_word(self):
+        words = set()
+        for seed in (5, 24):
+            controller = MatchController(registry(), lambda: CuriousAgent())   # 少见行动优先：警戒、探索都走得到
+            controller.new_game(seed, ai_players=(0, 1))
+            for _step in range(20000):
+                self.assertEqual(controller.state, S.AI_TURN)
+                controller.ai_step()
+                for viewer in (0, 1):
+                    words.update(self.WORD.findall(" ".join(ev.text for ev in controller.engine.events_for(viewer))))
+                if controller.state == S.FINISHED:
+                    break
+            self.assertEqual(controller.engine.state.round, 12)
+            words.update(self.WORD.findall(" ".join(entry.text for entry in controller.engine.state.log)))
+        self.assertEqual(words, set())
 
 
 if __name__ == "__main__":

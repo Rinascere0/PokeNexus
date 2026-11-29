@@ -56,61 +56,84 @@ PokeNexus/
 │  │  │  ├─ setup.py  setup_layout.py
 │  │  │  ├─ costs.py  viewutil.py  validator.py  validator_rules.py  validator_combat.py
 │  │  │  │  validator_cards.py  validator_growth.py  validator_meta.py     # 卡牌；培养；玩家行动与 CHOOSE
-│  │  │  ├─ candidates.py  candidates_combat.py  candidates_systems.py  candidates_choice.py
+│  │  │  ├─ candidates.py  candidates_combat.py  candidates_systems.py  candidates_choice.py   # 合法命令；M4 起连同费用（legal_options）
 │  │  │  ├─ handlers.py  handlers_systems.py  handlers_choice.py  explore.py  wiring.py   # wiring：把子系统挂到引擎钩子上
 │  │  │  ├─ projection.py  projection_units.py  projection_setup.py
 │  │  │  ├─ render.py  render_basic.py  render_combat.py  render_effects.py  render_systems.py  render_util.py   # GameEvent → 各观看者的 ViewerEvent
 │  │  │  ├─ round_system.py  invariants.py
 │  │  │  ├─ codec.py             # 按类型注解生成的 encode / clone（比通用递归快 5 倍）
-│  │  │  ├─ serialization.py     # 编解码、state_hash
+│  │  │  ├─ serialization.py     # 编解码、state_to_dict / state_from_dict、state_hash
+│  │  │  ├─ forecast.py          # M4：已知信息下的预览（技能覆盖哪些格、对已知目标的伤害范围）；只读投影
+│  │  │  ├─ spectator.py         # M4：全知视图（结算屏、已结束对局的回放）；不是 PlayerView
 │  │  │  └─ rules_engine.py      # 门面
 │  ├─ app/
-│  │  ├─ match_controller.py      # 驱动阶段、调用 agent、产出界面可消费的更新
-│  │  ├─ agents.py                # IGameAgent、HumanAgent（由界面喂命令）、AgentRunner
-│  │  ├─ save_service.py          # 原子写、加载校验
-│  │  └─ replay_service.py        # 重放并校验哈希
+│  │  ├─ match_controller.py      # 对局控制器：驱动阶段、叫 AI、决定"现在该给谁看什么"（不依赖 Qt）
+│  │  ├─ agents.py                # HumanAgent、AgentRunner（QTimer 逐条要命令）、agent_name
+│  │  ├─ save_service.py          # 原子写、加载校验、write_atomic、运行期目录
+│  │  └─ replay_service.py        # 导出、重放并校验哈希、ReplayPlayer
 │  ├─ ai/
-│  │  ├─ candidates.py            # 由 PlayerView 生成候选命令
-│  │  ├─ evaluator.py             # 效用评分
+│  │  ├─ ai_weights.json          # 规则 AI 的权重（调参文件，不是规则数据，不进 rulesetHash）
+│  │  ├─ base.py                  # AgentContext、IGameAgent
+│  │  ├─ weights.py               # 权重的读取与校验
+│  │  ├─ knowledge.py             # 由投影推出的局面理解：威胁、步数、暗格内容的先验、每个单位的目标
+│  │  ├─ nav.py                   # 只看投影的棋盘几何（通行、可达）
+│  │  ├─ evaluator.py             # 给一条合法命令打分；按行动种类分发给下面三个
+│  │  ├─ score_map.py  score_combat.py  score_support.py    # 移动 / 探索 / 侦察 / 唤醒 / 共鸣；攻击；辅助
+│  │  ├─ phases.py                # 选秀、部署、强化 / 裂隙 / 战斗惯性的选择
 │  │  └─ rule_agent.py            # RuleAgent
 │  └─ presentation/
-│     ├─ app.py  main_window.py
+│     ├─ app.py                   # QApplication、字体回退、全局样式表；run_gui()、ensure_app()
+│     ├─ main_window.py           # 主窗口：各屏、交接遮罩、存档 / 回放 / 设置 / 开发菜单的黏合层
 │     ├─ assets.py                # 素材加载与缓存（条带图、图标、特效）
 │     ├─ theme.py                 # 颜色、字体、样式表
-│     ├─ view_model.py            # PlayerView → 界面模型
 │     ├─ animator.py              # 事件队列 → 动画播放
-│     ├─ board/                   # board_view.py、tile_painter.py、unit_sprite.py、overlay.py
-│     ├─ panels/                  # unit_panel.py、hand_view.py、log_view.py、hud.py、victory_panel.py、intel_panel.py
-│     └─ screens/                 # main_menu.py、draft_screen.py、deploy_screen.py、battle_screen.py、handoff_screen.py、result_screen.py
+│     ├─ events.py                # 给控件直接送鼠标 / 键盘事件（测试与截图工具用）
+│     ├─ view_model.py            # 不依赖 Qt：PlayerView → 界面模型与文字
+│     ├─ targeting.py             # 不依赖 Qt：行动 → 高亮哪些格、点某格是哪条命令
+│     ├─ battle_text.py           # 不依赖 Qt：确认气泡、选择框的文字
+│     ├─ result_text.py           # 不依赖 Qt：结算屏的文字与表格
+│     ├─ handbook_text.py         # 不依赖 Qt：情报手册的文字
+│     ├─ settings.py              # 不依赖 Qt：界面设置的读写
+│     ├─ board/                   # board_view.py（自绘棋盘）、tile_painter.py、unit_sprite.py
+│     ├─ panels/                  # __init__.py（面板基类、滚动区）、hud.py、victory_panel.py、unit_panel.py、
+│     │                           # action_bar.py、hand_view.py、handbook_view.py、log_view.py
+│     └─ screens/                 # main_menu.py、draft_screen.py、deploy_screen.py、battle_screen.py、handoff_screen.py、
+│                                 # result_screen.py、replay_screen.py、dialogs.py、choice_dialogs.py、confirm_bubble.py
 ├─ tools/
 │  ├─ build_assets.py             # 从素材库抽取需要的图到 assets/
 │  ├─ validate_data.py            # 独立的数据校验 CLI
 │  ├─ lint_source.py             # 源码卫生检查：未使用的导入、文件尾残留、枚举假值判断
 │  ├─ random_smoke.py            # 随机整局冒烟 + 逐事件可见性检查
 │  ├─ ai_batch.py                 # 无界面批量对局 → CSV
-│  └─ replay_cli.py               # 命令行回放校验
+│  ├─ replay_cli.py               # 命令行回放 / 存档校验
+│  └─ ui_snapshot.py              # 界面截图（核对布局用）
 ├─ assets/                        # 由 build_assets.py 生成，纳入版本管理（体积小）
 ├─ tests/                         # 见 DEVELOPMENT_PLAN 第 5 节
-├─ saves/  replays/               # 运行期生成
+├─ saves/  replays/               # 运行期生成（存档、设置、回放；不进版本管理）
 ```
 
 ## 3. 模块职责与关键接口
 
 ```python
-# nexus/core/engine/rules_engine.py（M3 末的实际接口；from_dict / to_dict / spectator_view 留到 M4 存档与回放）
+# nexus/core/engine/rules_engine.py（M4 末的实际接口）
 class RulesEngine:
     def __init__(self, registry: DataRegistry, state: GameState)
     @classmethod
-    def new_game(cls, registry: DataRegistry, seed: int = 0) -> "RulesEngine"
+    def new_game(cls, registry: DataRegistry, seed: int = 0, options=None) -> "RulesEngine"   # options：对局选项（自动拦截开关）
 
     def view_for(self, player: int) -> Dict[str, Any]            # 给界面、AI、校验器
     def legal_commands(self, player: int) -> List[GameAction]
+    def command_options(self, player: int) -> List[CommandOption] # 合法命令连同费用（界面列按钮、AI 打分用）
     def validate_action(self, action: GameAction) -> ValidationResult
-    def preview(self, player: int, action: GameAction) -> Dict[str, Any]
+    def preview(self, player: int, action: GameAction) -> Dict[str, Any]   # 是否合法、费用、已知信息
     def apply(self, action: GameAction) -> ActionResult   # 唯一改变状态的入口
     def events_for(self, player: int) -> List[ViewerEvent]  # 最近一次 apply 在某个观看者眼里的样子
+    def spectator_view(self) -> Dict[str, Any]              # 全知视图：只在对局结束后提供
+    def options(self) -> Dict[str, Any]                     # 对局选项（随存档与回放保存）
     def state_hash(self) -> str
 ```
+
+存档 / 回放用的 `state_to_dict` / `state_from_dict` / `state_hash` 在 `engine/serialization.py`，不在门面上。`CommandOption` 是一个 dataclass：`action: GameAction` 加 `cost: Cost`——同一条合法命令连同引擎按行动者自己的投影算好的最终费用（AP、EP、是否免费、疲劳附加），界面与 AI 直接用，不自己再算一遍。
 
 | 层 | 类/模块 | 职责 | 不许做 |
 |---|---|---|---|
@@ -118,13 +141,36 @@ class RulesEngine:
 | core.engine | `RulesEngine` | 事务边界、revision、历史、行动者切换、阶段推进 | 被 Qt 调用 |
 | core.engine | `validator.py` | `legal_commands(view)` 与 `validate(view, action)` | 读取 `GameState` |
 | core.engine | `projection.py` | 由公共状态 + 玩家私有知识构造 `PlayerView` | 输出任何玩家不该知道的字段 |
+| core.engine | `forecast.py` | 已知信息下的预览（覆盖格、伤害范围） | 读取 `GameState` |
+| core.engine | `spectator.py` | 全知视图（结算、已结束对局的回放） | 被当作 `PlayerView` 发给任何一侧 |
 | core.engine | `handlers.py`、`handlers_systems.py`、`handlers_choice.py` | 24 种 `ActionKind` 的执行函数，签名统一 `(ctx, action, validation) -> None`，效果经 `ctx.emit(...)` 入队；导入即注册 | 直接改界面或写日志 |
 | core.systems | `*.py` | 纯函数或以 `state` 为首参的小类 | 持有跨事务缓存 |
-| app | `MatchController` | 推进阶段；Action 阶段向当前 agent 要命令并 `apply`；处理 `PendingChoice`；广播更新 | 自行解释规则 |
-| app | `IGameAgent` | `decide(view, defs) -> GameAction`；`choose(view, pending) -> choice` | 访问引擎真值 |
-| ai | `RuleAgent` | 候选生成 + 效用评分 + 稳定排序 | 使用 `random`、读 `GameState` |
+| app | `MatchController` | 驱动阶段；决定"现在谁是观看者、给谁看什么"；向 AI 要 `AgentContext` 并 `apply`；排播报与交接 | 自行解释规则 |
+| app | `IGameAgent` | `decide(context: AgentContext) -> GameAction`；任意阶段（选秀 / 部署 / 对局 / 选择）都走它 | 访问引擎真值 |
+| app | `save_service` / `replay_service` | 存档的原子写与加载校验；回放的导出、重放校验、按视角取投影 | 做隐式迁移 |
+| ai | `RuleAgent` | 候选 = 引擎给出的全部合法命令；逐条打分；稳定排序 | 使用 `random`、读 `GameState` |
+| presentation | `MainWindow` 及各屏 | 把 `PlayerView` 画出来；把点击翻译成合法命令之一；演出 `ViewerEvent` | 做任何规则判断；在交接前保留上一位玩家的数据 |
 
 **上下文对象 `RuleContext`**（每个事务新建一次）承载：`state`、`registry`、`rng`、`events`（效果队列）、`origin`（actionId / sourceUnitId / isReaction / isChain）、`actor`。所有系统函数通过它读写状态并发出事件，保证事件都带来源标记。
+
+### 3.1 对局控制器（`app/match_controller.py`）
+
+控制器是唯一同时接触真值（`RulesEngine`）与投影（`PlayerView`）的运行时层，自己不依赖 Qt。它处在下面六个状态之一：
+
+| 状态 | 含义 | 外界该做什么 |
+|---|---|---|
+| `IDLE` | 还没有对局 | — |
+| `ACTING` | 轮到当前观看者（人类）行动 | 界面经 `submit(action)` 送命令 |
+| `PRESENTING` | 正在向当前观看者播报一批事件（动画、日志）；期间不接受命令 | 演完调用 `presentation_done()` |
+| `HANDOFF` | 等确认交接："请把设备交给 X"；此时**没有观看者**，`view()` 为 `None` | 界面清屏并显示遮罩；确认后调用 `confirm_handoff()` |
+| `AI_TURN` | 轮到 AI | `AgentRunner` 过一小会儿调用 `ai_step()`（每次只提交一条命令） |
+| `FINISHED` | 对局结束 | 此时才提供 `spectator_view()` |
+
+每条被接受的命令之后，控制器按观看者排好"要播报的事件"：行动者先；热座（两位都是人）下另一位也要看自己眼里的那一份，除非开了快速交接。排到谁，先确认他面前没有别人的数据（必要时经过 `HANDOFF`），再播报。人机模式只有一位人类，他始终是观看者，不需要交接。AI 对 AI（观战）时观众坐在某一方的位置上，看到的仍是那一方**自己的投影**。
+
+给外界的只读信息只有：`view()`（当前观看者自己的投影，按 revision 缓存）、`options()`（他的合法命令，只在 `ACTING` 下非空）、`events` / `reveal`（待播报的东西）、`spectator_view()`（仅 `FINISHED`）、`debug_view()`（仅开发菜单）。对界面而言，未结束的对局要拿全知视图只有 `debug_view()` 这一条路，且控制器以 `developer=False` 建立时它会抛错。
+
+AI 的保护：AI 给出的命令不在合法集合里、或被引擎拒绝，记入 `illegal_attempts` 并替它结束轮次；每轮命令数达到 `ai.max_commands_per_round`（32）时改交 `END`，记入 `capped_commands`。这两个数都应为 0（T36 断言）。
 
 ## 4. 阶段状态机
 
@@ -161,8 +207,11 @@ Draft ──12 次选择──▶ Deploy ──双方提交部署──▶ (roun
 4. **付费**：费用由 `costs.compute_cost(view, action)` 从**行动者自己的投影**算出（己方单位、己方强化、己方计数器在投影中是完整的，与真值恒等），校验通过后把结果写进 `ValidationResult.cost`，这里直接按它扣除。这样预览、校验、扣费三处用的是同一次计算，不可能不一致。随后增加行动计数（疲劳、伤害行动数），消耗一次性减免（第六感、小小巨人、能量涌动、孤高王者豁免）。
 5. **执行**：`HANDLERS[kind](ctx, action, validation)`。效果进入队列并依次结算；队列上限 `ruleset.eventCap`，超限抛 `RuleOverflow` → 恢复 `backup`，返回 `RULE_EXCEPTION`。执行器自己抛出的 `RuleError(code)` 同样恢复 `backup` 并返回该错误码。
 6. **收尾**（固定顺序，`_after`）：战斗惯性的待选择 → 重算控制并取消失效宣言（`stability.settle`）→ 视野重算 → 全灭检查 → 需要 `PendingChoice` 时进入该阶段并把行动者设为决策者。控制与宣言的检查在每次位置 / 生命 / 激活状态变化之后**当场**也做一次，这里只是兜底。
-7. **不变量断言** → 提交：`revision += 1`；追加历史与公共日志；计算哈希。
+7. **不变量断言** → 提交：`revision += 1`；追加历史与公共日志。
 8. **切换行动者**：另一方未 `ended` 则轮到另一方，否则仍是当前方；双方 `ended` → 执行 `RoundEnd` 事务。
+9. **最后计算哈希**，写进刚追加的那条历史。行动者的切换也是这次事务的一部分，所以哈希必须在它**之后**算——先算哈希再换行动者的话，两份只差"轮到谁"的状态会有同一个哈希。
+
+一条命令之后引擎可能自动执行若干瞬态阶段（`RoundStart` / `RoundEnd`），各自是一个独立事务（历史里的 `kind` 为 `SYSTEM`），各自有哈希。`ActionResult.state_hash` 与回放文件里的 `hashes[i]` 都是"这条命令连同其后自动事务"之后的最终哈希。
 
 任何一步失败都不会留下半截状态。被拒绝的命令不进入历史。
 

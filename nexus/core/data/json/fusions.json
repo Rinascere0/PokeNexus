@@ -1,11 +1,17 @@
 {
-  "_comment": "规则书 §9 超融合链接，6 种。requires 是两组标签，每组内的任一属性或定位满足即可；空组表示任意。两只链接单位须分别满足一组（顺序无关）。具体谁是'电方/水方/火方/防御方/支援方'在触发时按各单位当时的属性/定位判定。",
+  "_comment": "规则书 §9 超融合链接，6 种。requires 是两组标签，每组内的任一属性或定位满足即可；空组表示任意。两只链接单位须分别满足一组（顺序无关）。具体谁是'电方/水方/火方/防御方/支援方'在触发时按各单位当时的属性/定位判定。desc 是给玩家看的效果说明（文字取自规则书 §9，仅显示，不参与逻辑）。",
   "fusions": [
-    {"id": "conductive_network", "name": "导电网络", "handler": "conductive_network", "requires": [["electric"], ["water"]]},
-    {"id": "fire_wing", "name": "火翼", "handler": "fire_wing", "requires": [["fire"], ["flying"]]},
-    {"id": "oasis", "name": "绿洲", "handler": "oasis", "requires": [["grass"], ["water"]]},
-    {"id": "offense_defense", "name": "攻守相济", "handler": "offense_defense", "requires": [["attack"], ["defense"]]},
-    {"id": "mind_network", "name": "精神网络", "handler": "mind_network", "requires": [["support"], []]},
-    {"id": "grow_together", "name": "共同成长", "handler": "grow_together", "requires": [[], []]}
+    {"id": "conductive_network", "name": "导电网络", "handler": "conductive_network", "requires": [["electric"], ["water"]],
+     "desc": "电技能命中潮湿目标后，额外传导 1 点固定伤害给相邻的潮湿敌人（与普通传导不叠加），并恢复施法者 1 EP"},
+    {"id": "fire_wing", "name": "火翼", "handler": "fire_wing", "requires": [["fire"], ["flying"]],
+     "desc": "火系伙伴首次火技能威力 +1"},
+    {"id": "oasis", "name": "绿洲", "handler": "oasis", "requires": [["grass"], ["water"]],
+     "desc": "水系伙伴施加潮湿时，那一格改为草场"},
+    {"id": "offense_defense", "name": "攻守相济", "handler": "offense_defense", "requires": [["attack"], ["defense"]],
+     "desc": "防御伙伴拦截后，攻击伙伴恢复 1 EP"},
+    {"id": "mind_network", "name": "精神网络", "handler": "mind_network", "requires": [["support"], []],
+     "desc": "支援伙伴首次治疗另一只链接伙伴时，额外回复 1 HP"},
+    {"id": "grow_together", "name": "共同成长", "handler": "grow_together", "requires": [[], []],
+     "desc": "其中一只首次取得 XP 时，另一只 +1 XP"}
   ]
 }

@@ -70,7 +70,7 @@ def _you(state: GameState, registry: DataRegistry, me: PlayerState) -> Dict[str,
     for instance in sorted(me.hand):
         card = registry.cards[state.card_defs[instance]]
         hand.append({"instance": instance, "id": card.id, "name": card.name,
-                     "ap": card.ap, "kind": card.kind.name.lower()})
+                     "ap": card.ap, "kind": card.kind.name.lower(), "desc": card.desc})
     fusion = None
     if me.fusion is not None:
         fusion = {"link_id": me.fusion.link_id, "name": registry.fusions[me.fusion.link_id].name,
@@ -108,7 +108,7 @@ def _opponent(state: GameState, registry: DataRegistry, foe: PlayerState, viewer
 
 def _result(state: GameState) -> Dict[str, Any]:
     result = state.result
-    return {"outcome": result.outcome.name, "route": result.route.name.lower() if result.route else None,
+    return {"outcome": result.outcome.name, "route": result.route.name.lower() if result.route is not None else None,
             "winner": result.winner, "finished_round": result.finished_round,
             "reason": result.reason, "vp": [dict(sorted(v.items())) for v in result.vp]}
 

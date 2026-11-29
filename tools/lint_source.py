@@ -9,7 +9,9 @@
 - 字面量残留（只看代码，不看字符串内容）：`if False`、行内 `__import__`、函数体只有 `...`
 - 注释里的 `TODO` / `FIXME`：没做完的标记不该留在仓库里
 - `__all__`：本工程不做星号导入，它只出现在误生成的文件尾部
-- 对 `.element` 使用真值判断：`ElementType.NORMAL` 的枚举值是 0，是假值
+- 对 `.element`、`.route`、`.winner` 这类字段使用真值判断：它们是 IntEnum 成员或整数，第一个成员 /
+  0 号是有效取值却是假值（`VictoryRoute.ACE == 0`：王牌路线获胜时投影里 `route` 会变成 None）
+- 文件中间的导入：`nexus/` 下的模块必须在文件顶部导入；脚本为了先改 `sys.path` 而后置的导入要写 `# noqa`
 
 设计动机：长文件是在一次输出里写完的，出错位置高度集中在文件末尾；
 编译能过的残留（多余的 `__all__`、没用的导入）只能靠这种检查发现。
@@ -28,6 +30,8 @@ SCAN = ("nexus", "tests", "tools", "run.py")
 
 #: 有意的汇总再导出模块：导入即用途
 REEXPORT_MODULES = {"nexus/core/model.py"}
+#: 入口脚本：先把自己加进 sys.path 再导入，后置导入是必然的
+ENTRY_SCRIPTS = {"nexus/__main__.py"}
 
 TYPE_COMMENT = re.compile(r"#\s*type:\s*(.+)$")
 IDENTIFIER = re.compile(r"[A-Za-z_]\w*")
@@ -37,9 +41,6 @@ JUNK = (
     (re.compile(r"__import__\("), "行内 __import__"),
     (re.compile(r"^\s*\.\.\.\s*$"), "函数体只有 `...`"),
     (re.compile(r"^__all__ = "), "文件尾部 __all__"),
-    (re.compile(r"\.element\s+else\b"), "对 .element 用真值判断（NORMAL == 0 是假值）"),
-    (re.compile(r"\b(if|elif|and|or)\s+(not\s+)?[\w\[\]\"']*\.element\s*($|\)|and|or|:)"),
-     "对 .element 用真值判断（NORMAL == 0 是假值）"),
 )
 
 #: 注释里的未完成标记。规格书不允许把没做完的东西当成做完了，注释里留下标记就是没做完
@@ -68,6 +69,50 @@ def logical_line_end(lines, first):
         if depth <= 0 and code.strip():
             return index + 1
     return len(lines)
+
+
+#: 取值是 IntEnum 成员、或者 0 也是有效值的整数：对它们做真值判断会把第一个成员 / 0 号当成"没有"
+#: （`VictoryRoute.ACE == 0`、`ElementType.NORMAL == 0`、`ActionKind.DRAFT_PICK == 0`、蓝方是 0 号……）
+ZERO_IS_A_VALUE = ("element", "route", "outcome", "life", "shape", "role", "movement", "terrain", "weather", "field",
+                   "phase", "projectile", "kind", "status", "owner", "winner", "viewer", "player", "actor",
+                   "active_player", "priority_player", "actor_player", "unit_id", "decider")
+
+
+def truthiness_findings(tree, relative=""):
+    """出现在真值位置上的 `.route`、`.element`、`.winner`……：条件、`and` / `or` 的前几项、`not` 的操作数。"""
+    findings = []
+    path = relative.replace(os.sep, "/")
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.If, ast.While, ast.IfExp)):
+            tests = [node.test]
+        elif isinstance(node, ast.BoolOp):
+            tests = node.values[:-1]                 # 最后一项是结果，不在真值位置上
+        elif isinstance(node, ast.comprehension):
+            tests = node.ifs
+        elif isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not):
+            tests = [node.operand]
+        else:
+            continue
+        for test in tests:
+            if not isinstance(test, ast.Attribute) or test.attr not in ZERO_IS_A_VALUE:
+                continue
+            if _holds_a_string(test) or path.startswith(LAYER_EXCEPTIONS.get(test.attr, ())):
+                continue
+            findings.append((test.lineno, test.attr))
+    return findings
+
+
+#: 同名但在这些接收者上是字符串（不是枚举）：`GameAction.route` 是宣言路线 / 进化目标 / 链接 ID 的字符串
+STRING_HOLDERS = {"route": ("action",)}
+#: 这一层里这个属性不是枚举：界面的 `TileModel.field` 是场地在投影里的条目（字典）
+LAYER_EXCEPTIONS = {"field": ("nexus/presentation",)}
+
+
+def _holds_a_string(attribute):
+    receiver = attribute.value
+    leaf = receiver.id if isinstance(receiver, ast.Name) else (
+        receiver.attr if isinstance(receiver, ast.Attribute) else "")
+    return leaf in STRING_HOLDERS.get(attribute.attr, ())
 
 
 def used_names(source):
@@ -118,15 +163,28 @@ def scan_file(path, relative):
         for pattern, why in COMMENT_MARKERS:
             if pattern.search(line):
                 findings.append("%s:%d  %s" % (relative, lineno, why))
+    tree = ast.parse(source)
+    for lineno, attribute in truthiness_findings(tree, relative):
+        findings.append("%s:%d  对 .%s 用真值判断（0 也是它的有效取值；要比较就写 `is not None` 或 `== …`）" % (
+            relative, lineno, attribute))
     findings.sort(key=lambda text: int(text.split(":", 1)[1].split()[0]))   # 按行号输出
     if relative.replace(os.sep, "/") in REEXPORT_MODULES:
         return findings
     used = used_names(source)
-    for node in ast.parse(source).body:
+    seen_code = False
+    path = relative.replace(os.sep, "/")
+    strict = path.startswith("nexus/") and path not in ENTRY_SCRIPTS
+    body = tree.body
+    docstring = body[0] if body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Str) else None
+    for node in body:
         if not isinstance(node, (ast.Import, ast.ImportFrom)):
+            seen_code = seen_code or node is not docstring
             continue
         end = logical_line_end(lines, node.lineno)
-        if any("# noqa" in text for text in lines[node.lineno - 1:end]):
+        noted = any("# noqa" in text for text in lines[node.lineno - 1:end])
+        if seen_code and not (noted and not strict):
+            findings.append("%s:%d  文件中间的导入（应放在文件顶部）" % (relative, node.lineno))
+        if noted:
             continue                                   # 有意的再导出
         for alias in node.names:
             bound = alias.asname or alias.name.split(".")[0]

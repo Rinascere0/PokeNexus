@@ -127,6 +127,7 @@ def parse_cards(raw: Dict[str, Any], skills: Dict[str, SkillDef], ruleset: Rules
         check(isinstance(cid, str) and cid != "" and cid not in cards, "cards.json：ID 非法或重复 %r" % (cid,))
         w = "card[%s]" % cid
         check(isinstance(item.get("name"), str) and item["name"] != "", w + " 缺少 name")
+        check(isinstance(item.get("desc"), str) and item["desc"].strip() != "", w + " 缺少 desc（给玩家看的说明）")
         count = as_int(item.get("count"), w + ".count")
         total += count
         kind = enum_or_fail(CardKind, item.get("kind"), w + ".kind")
@@ -147,7 +148,7 @@ def parse_cards(raw: Dict[str, Any], skills: Dict[str, SkillDef], ruleset: Rules
             id=cid, name=item["name"], count=count, ap=as_int(item.get("ap"), w + ".ap"),
             kind=kind, target_filter=str(item.get("target_filter", "")),
             effects=tuple(dict(eff) for eff in effects),  # type: ignore[arg-type]
-            teach=str(teach) if teach else None, weather=weather,
+            teach=str(teach) if teach else None, weather=weather, desc=item["desc"],
         )
     check(total == 40, "牌库总数必须为 40，实际 %d" % total)
 

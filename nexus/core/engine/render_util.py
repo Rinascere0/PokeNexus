@@ -8,10 +8,23 @@ from typing import Any, Dict
 
 from ..constants import tile_name
 from ..data.registry import DataRegistry
+from ..enums import ElementType
 from ..model_game import GameState
 
 ROLE_TEXT = {"speed": "速度", "attack": "攻击", "defense": "防御", "balanced": "均衡",
              "technique": "技巧", "support": "支援"}
+#: 属性的中文名（规则书 §5 属性表）。界面与日志都从这里取，不各自抄一份
+TYPE_TEXT = {"normal": "一般", "fire": "火", "water": "水", "electric": "电", "grass": "草", "ice": "冰",
+             "fighting": "格斗", "poison": "毒", "ground": "地面", "flying": "飞行", "psychic": "超能力",
+             "bug": "虫", "rock": "岩石", "ghost": "幽灵", "dragon": "龙", "dark": "恶", "steel": "钢",
+             "fairy": "妖精"}
+
+
+def type_text(types) -> str:
+    """几个属性写成"格斗/飞行"：每一项可以是 ``ElementType``，也可以是投影里的写法（小写的键）。
+    表里没有的属性原样写出。"""
+    names = [t.name.lower() if isinstance(t, ElementType) else str(t).lower() for t in types]
+    return "/".join(TYPE_TEXT.get(name, name) for name in names)
 
 
 def player_name(player: int) -> str:
@@ -49,9 +62,8 @@ def foe_label(state: GameState, registry: DataRegistry, viewer: int, unit_id: in
     if record is not None and record.species_known:
         return label
     brief = registry.species[state.units[unit_id].base_species_id]
-    types = "/".join(t.name for t in brief.types)
     role = ROLE_TEXT.get(brief.role.name.lower(), "")
-    return "%s（%s）" % (label, "·".join(part for part in (types, role) if part))
+    return "%s（%s）" % (label, "·".join(part for part in (type_text(brief.types), role) if part))
 
 
 def owes(state: GameState, viewer: int, *unit_ids: Any) -> bool:

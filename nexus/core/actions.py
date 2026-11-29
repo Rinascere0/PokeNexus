@@ -66,7 +66,7 @@ class GameAction(object):
         return (int(self.kind), -1 if self.unit_id is None else self.unit_id,
                 -1 if self.target_tile is None else self.target_tile,
                 self.skill_id or "", -1 if self.card_instance_id is None else self.card_instance_id,
-                self.route or "", unit_key, tuple(self.path), tuple(self.choice_ids))
+                "" if self.route is None else self.route, unit_key, tuple(self.path), tuple(self.choice_ids))
 
 
 @dataclass
@@ -97,6 +97,25 @@ class ValidationResult(object):
     def accept(cls, cost: Optional[Cost] = None, preview: Optional[Dict[str, Any]] = None
                ) -> "ValidationResult":
         return cls(accepted=True, cost=cost or Cost(), preview=preview or {})
+
+
+@dataclass
+class CommandOption(object):
+    """一条合法命令及其最终费用（含疲劳与减免）。
+
+    界面列按钮、AI 打分都用它：费用就是校验时算出来的那一次，不必再算一遍。
+    """
+    action: GameAction
+    cost: Cost = field(default_factory=Cost)
+
+    @property
+    def ap(self) -> int:
+        return int(self.cost.ap)
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {"action": self.action.to_dict(), "ap": self.cost.ap, "ep": self.cost.ep,
+                "fatigue_ap": self.cost.fatigue_ap, "is_free": self.cost.is_free,
+                "counts_fatigue": self.cost.counts_fatigue, "notes": list(self.cost.notes)}
 
 
 @dataclass

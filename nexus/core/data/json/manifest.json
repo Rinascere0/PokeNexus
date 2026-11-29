@@ -1,13 +1,13 @@
 {
   "files": {
     "augments.json": "f424640167b24304c1bd17e2af2100df360fdeb4a226b524ad071edd8c3887a5",
-    "cards.json": "ad8166a1d8127cacffa4f0a2f570bb8ba57cf842f3a61eb3500d44fa589730eb",
-    "fusions.json": "677f26123e6ed57f993132cd9121ed085b24f9482c4d4fc50e44bedfc196e10e",
+    "cards.json": "cc19e740faeeb74d20a54ee6c6decd113c64e206d7cf598d2e138cb08f73231f",
+    "fusions.json": "1671f136e15c1453018c2254656025508414123ef06b2480e78af6274cce7a8e",
     "map_standard.json": "9e195818a5c73f80e3c292e674ee2ff0c1d314fe71e31bb0958eb422824478f7",
     "ruleset.json": "461537cfa3c0fcda29bc887d229c08df791ac89af247ea846811df37149d4b43",
     "skills.json": "caa1c5b2446bc6736cc898b4d03c4b8668df66800817bb1fbafe194cc398924c",
     "species.json": "33afeeb0678ca2e8c3519bf2e89d7e8e2dd4d914f9eeca4826c7b9ae3f541b16",
     "type_chart.json": "ca42b5af1488503a5fe8de6c9ad931d391500c1a850f38be7410a7a0c18dedd4"
   },
-  "ruleset_hash": "907ac879b1a3ae51ed064d1d9d43540a36ae15ecca54d5bea035007f576aa94e"
+  "ruleset_hash": "6ea6d7259babc796d57c8cba132b8c03b9fa3fde094569486a0124b9c0362e03"
 }

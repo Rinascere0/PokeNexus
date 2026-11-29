@@ -134,6 +134,7 @@ class CardDef(object):
     effects: Tuple[Dict[str, Any], ...] = field(default_factory=tuple)
     teach: Optional[str] = None      # 学习机对应的技能
     weather: Optional[Weather] = None
+    desc: str = ""                   # 给玩家看的说明（仅显示，不参与逻辑）
 
 
 @dataclass(frozen=True)
@@ -153,6 +154,7 @@ class FusionDef(object):
     name: str
     handler: str
     requires: Tuple[Tuple[str, ...], Tuple[str, ...]]
+    desc: str = ""                   # 给玩家看的效果说明（仅显示，不参与逻辑）
 
     def satisfied_by(self, tags_a: Iterable[str], tags_b: Iterable[str]) -> bool:
         """两只单位（各自的标签集合）能否组成该链接；两组要求顺序无关。"""

@@ -269,9 +269,20 @@ class TestDataLoads(unittest.TestCase):
             "tm_energy_ball": 2, "tm_agility": 1})
         self.assertEqual(reg.cards["evolution_stone"].kind, CardKind.STONE)
         self.assertEqual(reg.cards["tm_agility"].teach, "agility")
+        self.assertEqual(reg.cards["potion"].desc, "指定己方受伤的激活单位回复 3 HP")
+        self.assertTrue(all(card.desc.strip() for card in reg.cards.values()))     # 每张牌都有给玩家看的说明
         self.assertEqual(sorted(reg.map_items), [
             "energy_drink", "energy_drink", "eviolite", "evolution_stone",
             "potion", "potion", "scanner", "smoke_bomb"])
+
+    def test_T39_augments_and_fusions_have_a_description(self):
+        """界面靠 ``desc`` 说明"这个强化 / 这个链接是做什么的"（文字取自规则书 §7.1、§9）。"""
+        reg = self.reg
+        self.assertEqual(len(reg.fusions), 6)
+        self.assertEqual(reg.fusions["fire_wing"].desc, "火系伙伴首次火技能威力 +1")
+        self.assertTrue(all(fusion.desc.strip() for fusion in reg.fusions.values()))
+        self.assertEqual(len(reg.augments), 18)
+        self.assertTrue(all(augment.desc.strip() for augment in reg.augments.values()))
 
     def test_T39_type_chart(self):
         tc = self.reg.type_chart
@@ -358,6 +369,19 @@ class TestDataRejection(unittest.TestCase):
 
     def test_wrong_map_items(self):
         self.assertRejected("cards.json", lambda raw: raw.update(map_items=["potion"] * 8))
+
+    def test_card_without_description(self):
+        """卡牌的 ``desc`` 是界面上"这张牌是做什么的"的唯一来源（规则书 §7）：缺了就不给加载。"""
+        self.assertRejected("cards.json", lambda raw: raw["cards"][0].pop("desc"))
+        self.assertRejected("cards.json", lambda raw: raw["cards"][0].update(desc=" "))
+        self.assertRejected("cards.json", lambda raw: raw["cards"][0].update(desc=3))
+
+    def test_fusion_without_description(self):
+        self.assertRejected("fusions.json", lambda raw: raw["fusions"][0].pop("desc"))
+        self.assertRejected("fusions.json", lambda raw: raw["fusions"][0].update(desc=" "))
+
+    def test_augment_without_description(self):
+        self.assertRejected("augments.json", lambda raw: raw["augments"][0].pop("desc"))
 
     def test_unknown_effect_op(self):
         self.assertRejected("skills.json", lambda raw: raw["skills"][0]["effects"].append({"op": "teleport"}))

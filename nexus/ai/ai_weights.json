@@ -1,0 +1,67 @@
+{
+  "_comment": "规则 AI 的权重（设计 07 §1.2）。可调；不属于规则数据——改变它不影响 rulesetHash、存档与回放。设计表里的 11 项按原名保留（AP 一项是负数 ap）；表中的\"探索资源期望 12\"在这里细分为 item_value / fragment_value / rift_value。scale 是打分的整数刻度：所有分数乘以它后取整，平分时按命令的稳定键取第一条。",
+  "scale": 10,
+
+  "declare": 1000,
+  "block_declaration": 500,
+  "kill": 80,
+  "damage": 8,
+  "heal": 5,
+  "awaken": 35,
+  "relic": 30,
+  "step": 3,
+  "ap": -5,
+  "trap_risk": -10,
+
+  "_extra_comment": "以下各项设计表没有列出，是实现时补的：全部围绕上面 11 项的量级标定。",
+  "survival": 200,
+  "danger": 2,
+  "ep": -1,
+  "empty_tile": 2,
+  "scout_info": 6,
+  "status": 6,
+  "wake_enemy": -12,
+  "counter_chance": 0.75,
+  "evolve": 40,
+  "specialize": 18,
+  "link": 25,
+  "emergency_wake": 100,
+  "contest_relic": 14,
+  "lose_relic": -15,
+  "cover": 2,
+  "guard": 5,
+  "draw": 4,
+  "enemy_core_bonus": 6,
+  "central_relic_bonus": 3,
+
+  "_value_comment": "暗格里各类内容在 AI 眼中的价值（估算探索与强袭的期望用）。",
+  "item_value": 14,
+  "fragment_value": 10,
+  "rift_value": 25,
+  "enemy_info_value": 5,
+  "trap_value": 1,
+
+  "_prior_comment": "暗格内容的先验（规则书 §2.2 的放置数量 ÷ 可隐藏格数）。own_home / enemy_home 是双方前三行（各 26 个暗格）：道具 4、碎片 3、陷阱 2、裂隙 1、区域伙伴 2；central 是第 4、6 行（各 7 个暗格）：双方各 2 只失散伙伴。数量来自公开规则，不是真值。",
+  "dark_tiles_half": 26,
+  "dark_tiles_central_rows": 14,
+  "home_contents": {"item": 4, "fragment": 3, "trap": 2, "rift": 1, "partner": 2},
+  "central_partners_each_side": 2,
+
+  "_clue_comment": "L1 线索对各已知类别的似然比（规则书 §4：线索不是一一对应）。线索名与投影里 intel.clue 一致：electric 电磁、energy 能量、life 生命、item 物资、none 无反应。",
+  "clue_likelihood": {
+    "item": {"item": 10},
+    "energy": {"fragment": 5, "rift": 5, "enemy": 1.5, "partner": 1.5},
+    "life": {"partner": 3, "enemy": 3, "trap": 1.5},
+    "electric": {"trap": 4, "enemy": 3, "partner": 3},
+    "none": {"empty": 8}
+  },
+
+  "_status_comment": "给敌人加上某种异常的价值（目标没有这种异常时）。",
+  "status_value": {"leech": 20, "poison": 9, "sleep": 10, "freeze": 8, "burn": 6, "weaken": 6, "bind": 5,
+                   "electrified": 4, "taunt": 3, "mark": 2},
+
+  "_card_comment": "手牌里一张卡留着以后用的价值（决定值不值得为了 1 点 EP 弃掉）。",
+  "card_keep_value": {"potion": 6, "energy_drink": 4, "evolution_stone": 6, "eviolite": 3, "smoke_bomb": 3,
+                      "scanner": 3, "rain_dance": 3, "sunny_day": 3, "tm_protect": 6, "tm_energy_ball": 6,
+                      "tm_agility": 4}
+}

@@ -115,9 +115,10 @@ class DataRegistry(object):
             designate = int(item.get("designate", 0))
             check(designate in (0, 1, 2), w + ".designate 只能是 0/1/2")
             check(item.get("handler") == aid, w + ".handler 必须等于其 ID")
+            check(isinstance(item.get("desc"), str) and item["desc"].strip() != "", w + " 缺少 desc（给玩家看的说明）")
             augments[aid] = AugmentDef(
                 id=aid, name=str(item["name"]), tier=tier, handler=str(item["handler"]),
-                designate=designate, desc=str(item.get("desc", "")), ai_value=float(item.get("ai_value", 0)),
+                designate=designate, desc=item["desc"], ai_value=float(item.get("ai_value", 0)),
             )
             by_tier[tier].append(aid)
         for tier, ids in by_tier.items():
@@ -143,8 +144,9 @@ class DataRegistry(object):
                     check(str(tag).lower() in valid_tags, w + " 含未知标签 %r" % (tag,))
                 groups.append(tuple(str(tag).lower() for tag in group))
             check(item.get("handler") == fid, w + ".handler 必须等于其 ID")
+            check(isinstance(item.get("desc"), str) and item["desc"].strip() != "", w + " 缺少 desc（给玩家看的效果说明）")
             fusions[fid] = FusionDef(id=fid, name=str(item["name"]), handler=str(item["handler"]),
-                                     requires=(groups[0], groups[1]))
+                                     requires=(groups[0], groups[1]), desc=item["desc"])
         return fusions
 
     # ------------------------------------------------------------------ 地图

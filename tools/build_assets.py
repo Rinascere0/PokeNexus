@@ -38,18 +38,18 @@ def _species_ids():
 
 def build_sprite(src: Path, out: Path, species_id: str) -> dict:
     """把一个 GIF 的全部帧拼成条带图，返回清单条目。"""
-    gif = Image.open(str(src / "pkm" / (species_id + ".gif")))
     frames = []
     durations = []
-    canvas = gif.size
-    for frame in ImageSequence.Iterator(gif):
-        rgba = frame.convert("RGBA")
-        if rgba.size != canvas:
-            padded = Image.new("RGBA", canvas, (0, 0, 0, 0))
-            padded.paste(rgba, ((canvas[0] - rgba.size[0]) // 2, (canvas[1] - rgba.size[1]) // 2))
-            rgba = padded
-        frames.append(rgba)
-        durations.append(int(frame.info.get("duration", 100)))
+    with Image.open(str(src / "pkm" / (species_id + ".gif"))) as gif:      # 用完就关：不让文件句柄等到垃圾回收
+        canvas = gif.size
+        for frame in ImageSequence.Iterator(gif):
+            rgba = frame.convert("RGBA")
+            if rgba.size != canvas:
+                padded = Image.new("RGBA", canvas, (0, 0, 0, 0))
+                padded.paste(rgba, ((canvas[0] - rgba.size[0]) // 2, (canvas[1] - rgba.size[1]) // 2))
+                rgba = padded
+            frames.append(rgba)
+            durations.append(int(frame.info.get("duration", 100)))
     width, height = canvas
     strip = Image.new("RGBA", (width * len(frames), height), (0, 0, 0, 0))
     for idx, rgba in enumerate(frames):

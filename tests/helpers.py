@@ -7,6 +7,7 @@
 import json
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from nexus.ai.rule_agent import RuleAgent
 from nexus.core.actions import ActionResult, GameAction
 from nexus.core.constants import tile_id, tile_name
 from nexus.core.data.registry import DataRegistry
@@ -30,6 +31,26 @@ def registry() -> DataRegistry:
     if _REGISTRY is None:
         _REGISTRY = DataRegistry.load()
     return _REGISTRY
+
+
+#: 少见的行动：规则 AI 几乎从不主动去用（弃牌转换在 60 局里一次都没选过）。测试里让它们在合法时优先被选，
+#: 好把每一条规则、每一种命令都在界面上走到。
+RARE_ACTIONS = ("DISCARD_FOR_ENERGY", "SPECIALIZE", "CHARGE", "DRAW", "GUARD", "EMERGENCY_WAKE")
+
+
+class CuriousAgent(RuleAgent):
+    """规则 AI，但只要列表里的行动现在合法就先做它。只给测试用。"""
+
+    def __init__(self, priority=RARE_ACTIONS) -> None:
+        RuleAgent.__init__(self)
+        self.priority = tuple(priority)
+
+    def decide(self, context):
+        for name in self.priority:
+            option = next((o for o in context.options if o.action.kind.name == name), None)
+            if option is not None:
+                return option.action
+        return RuleAgent.decide(self, context)
 
 
 class Harness(object):

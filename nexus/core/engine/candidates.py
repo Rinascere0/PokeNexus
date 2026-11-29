@@ -6,7 +6,7 @@
 
 from typing import Any, Dict, List
 
-from ..actions import GameAction, ValidationResult
+from ..actions import CommandOption, Cost, GameAction, ValidationResult
 from ..constants import manhattan, neighbors, within
 from ..data.registry import DataRegistry
 from ..enums import ActionKind, Phase
@@ -109,7 +109,8 @@ def action_candidates(view: Dict[str, Any], rules: DataRegistry, player: int, re
     return out
 
 
-def legal_commands(view: Dict[str, Any], rules: DataRegistry) -> List[GameAction]:
+def legal_options(view: Dict[str, Any], rules: DataRegistry) -> List[CommandOption]:
+    """当前观看者的全部合法命令及其费用（按稳定键排序）。界面与 AI 只用这个入口。"""
     meta = view["meta"]
     player = int(meta["viewer"])
     revision = int(meta["revision"])
@@ -124,8 +125,14 @@ def legal_commands(view: Dict[str, Any], rules: DataRegistry) -> List[GameAction
         raw = choose_candidates(view, rules, player, revision)
     else:
         raw = []
-    accepted = [action for action in _sorted_unique(raw) if validate(view, rules, action).accepted]
-    return sorted(accepted, key=GameAction.sort_key)
+    accepted = [(action, result.cost) for action in _sorted_unique(raw)
+                for result in (validate(view, rules, action),) if result.accepted]
+    accepted.sort(key=lambda item: item[0].sort_key())
+    return [CommandOption(action, cost if cost is not None else Cost()) for action, cost in accepted]
+
+
+def legal_commands(view: Dict[str, Any], rules: DataRegistry) -> List[GameAction]:
+    return [option.action for option in legal_options(view, rules)]
 
 
 def rejection_codes(view: Dict[str, Any], rules: DataRegistry, actions: List[GameAction]) -> List[ValidationResult]:

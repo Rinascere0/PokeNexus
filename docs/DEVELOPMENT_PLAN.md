@@ -24,8 +24,8 @@
 | **M1** 核心与建局 | 状态模型、序列化/哈希、选秀、部署、地图生成、状态机、费用、移动、视野与情报、探索/唤醒、投影 | T01–T11 | ~3.5k 行 + 测试 ~1.5k |
 | **M2** 战斗 | 强袭与遭遇、目标解析、伤害公式、护盾/守住/异常、反击/拦截/警戒、范围与暗格、推动、天气与场地、连锁、延迟技能、战斗事件渲染 | T12–T21、T28、T37、T39 执行部分 | ~3k 行 + 测试 ~1.5k（实际：引擎 16 个模块 1983 行，测试 7 个文件 1485 行） |
 | **M3** 系统闭环 | 卡牌、成长（进化/辉石/专精/学习）、18 个强化、融合、控制、四条仪式与全灭、终局评分、紧急唤醒、完整轮始/轮末 | T22–T27、T29–T33、T38、T39 | ~3k 行 + 测试 ~1.5k（实际：新增 18 个模块 2265 行 + 既有代码净增 315 行；测试新增 9 个文件 2351 行、既有文件净增 177 行） |
-| **M4** 可玩 | PyQt5 全部界面、热座交接、规则 AI、存档与回放 | T34–T36、T40 | ~5k 行 + 测试 ~0.8k |
-| **M5** 收尾 | 100 局 AI 冒烟、性能、打包、文档、平衡统计 | 全量回归 | ~0.8k 行 |
+| **M4** 可玩 | PyQt5 全部界面、热座交接、规则 AI、存档与回放 | T34–T36、T40 | ~5k 行 + 测试 ~0.8k（实际：界面 36 个模块 5837 行，其中不依赖 Qt 的 6 个 1236 行；规则 AI 11 个模块 1430 行；对局控制器 / 存档 / 回放 5 个模块 805 行；引擎新增 `forecast.py`、`spectator.py` 279 行，既有代码净增 71 行；工具 3 个 509 行。测试新增 11 个文件 3630 行、辅助文件 3 个 784 行，既有测试文件净增 156 行） |
+| **M5** 收尾 | 性能、打包、文档、更大批量的平衡统计 | 全量回归 | ~0.8k 行（"100 局 AI 冒烟"的工具与回归已在 M4 做完：`tools/ai_batch.py`、T36） |
 
 每个里程碑结束时：全量测试通过、不变量零违反、`docs/PROGRESS.md` 更新。未通过不得进入下一里程碑（规格书 §2 第 4 条）。
 
@@ -105,7 +105,7 @@
 
 | 任务 | 内容 | 完成标准 |
 |---|---|---|
-| 5.1 | 100 局 AI 对 AI 冒烟 | 无非法命令、无死循环、无不变量违反；输出 CSV |
+| 5.1 | 100 局 AI 对 AI 冒烟 | 无非法命令、无死循环、无不变量违反；输出 CSV。（M4 已完成：`tools/ai_batch.py` 与 T36，每次全量测试都跑一遍；M5 只需复查并把结果写进报告） |
 | 5.2 | 性能 | 行动均值 ≤ 20ms、AI 决策 ≤ 200ms 达标；不达标则优化并记录 |
 | 5.3 | 打包 | `pyinstaller` 产出可执行文件；或写明可复现构建步骤 |
 | 5.4 | 文档 | `README.md`（启动、操作、规则速查）、`CHANGELOG.md`、`TEST_REPORT.md`（真实测试数、失败、未实现项）、已知问题 |
@@ -159,13 +159,13 @@
 | T11 探索敌方休眠 | 同上 | T31 团队/霸权/压制 | 同上 |
 | T12 强袭雷电球 | `tests/acceptance/test_m2_basic.py` | T32 全灭与同时全灭 | 同上 |
 | T13 强袭各类内容 | 同上 | T33 第 12 轮评分 | 同上 |
-| T14 电击杰尼龟 | 同上 | T34 存档/回放 | `tests/acceptance/test_m4_app.py` |
-| T15 休眠杰尼龟受击 | 同上 | T35 热座交接 | `tests/acceptance/test_ui.py` |
-| T16 免疫与双属性 | 同上 | T36 AI 完整对局 | `tests/acceptance/test_m4_app.py` |
+| T14 电击杰尼龟 | 同上 | T34 存档/回放 | `tests/acceptance/test_m4_app.py`（`TestSave`、`TestReplay`）+ `tests/test_serialization.py` |
+| T15 休眠杰尼龟受击 | 同上 | T35 热座交接 | `tests/acceptance/test_ui.py`（屏上核对）+ `tests/acceptance/test_m4_app.py`（控制器） |
+| T16 免疫与双属性 | 同上 | T36 AI 完整对局 | `tests/acceptance/test_m4_app.py`（`TestHundredAiGames`）+ `tests/acceptance/test_m4_ai.py` |
 | T17 最低 1 与守住 | 同上 | T37 预知未来 | `tests/acceptance/test_m2_env.py` |
 | T18 护盾/守住/状态 | `tests/acceptance/test_m2_defense.py` | T38 紧急唤醒 | `tests/acceptance/test_m3_control.py` |
 | T19 反击与拦截 | 同上 | T39 数据加载与执行 | `tests/test_data.py`（数据）+ `tests/acceptance/test_m2_skills.py`（执行） |
-| T20 范围多目标多陷阱 | `tests/acceptance/test_m2_area_status.py` | T40 UI 主流程 | `tests/acceptance/test_ui.py` |
+| T20 范围多目标多陷阱 | `tests/acceptance/test_m2_area_status.py` | T40 UI 主流程 | `tests/acceptance/test_ui.py`（另见 `test_ui_window.py` 的观战 → 回放流程） |
 
 附加测试：不变量没有单独的测试文件——引擎在每个事务提交之前都断言全部不变量（`nexus/core/engine/invariants.py`），
 所以任何测试里的任何一步、以及随机对局里的每一步都在检查它们；计划中的 `test_perf.py`（M5）、以及 `test_rng.py`、`test_isolation.py`、`test_serialization.py`；
@@ -177,6 +177,18 @@ M3 另有 `test_m3_growth_sources.py`（XP / RP 来源与去重、支援与拦�
 渲染规则覆盖、泄露检查器自测，另含 2 局以仪式结束的随机对局）；`test_serialization.py` 增加了"在选择阶段中间存档"的往返测试。
 T39 中"完整卡牌、强化、融合均能执行"的部分落在 `test_m3_cards.py`（每种卡）、`test_m3_augment_effects.py`（每种强化）、
 `test_m3_fusion.py`（每种链接）。
+M4 另有：
+- `tests/acceptance/test_m4_ai.py`（规则 AI：权重文件、选秀 / 部署 / 强化的选择、行动评分的优先级、确定性、"看不见的东西不影响决定"）
+- `tests/acceptance/test_m4_app.py`（对局控制器：热座交接、人机、AI 的非法命令与每轮上限、全知视图只在对局结束后；存档与回放各 5 个用例；
+  **T36 的 100 局**在这里）与 `tests/acceptance/test_m4_forecast.py`（已知信息下的伤害预览：只读投影）
+- `tests/acceptance/test_ui_model.py`（不依赖 Qt 的界面模型：板面模型与投影一一对应、每条棋盘命令都点得到、这些模块不拉起 PyQt5、情报手册的文字）
+- `tests/acceptance/test_ui_text.py`（确认气泡与选择框的文字不透露暗格内容、卡牌说明来自规则数据、结算屏的表格与统计、设置读写）
+- `tests/acceptance/test_ui_widgets.py`（样式表、强化 / 裂隙选择框、用过的对话框会被销毁、情报手册、滚动区）
+- `tests/acceptance/test_ui_battle.py`（对局屏：选单位、选目标、确认气泡、结束轮次、日志、字体走样式表）
+- `tests/acceptance/test_ui_screens.py`（选秀屏、部署屏、交接遮罩）与 `tests/acceptance/test_ui_end.py`（结算屏、回放屏、动画）
+- `tests/acceptance/test_ui_window.py`（主窗口：存档 / 读档、关窗口、设置与开发菜单、观战、测试场景；三种目标尺寸下每一屏的布局；
+  另起进程把字体放大 20% 再查一遍布局）
+- `tests/ui_secrecy.py`（每走一步核对屏上没有不属于当前观看者的私有字符串、没有内部名字）、`tests/ui_pathbot.py`（替人类坐两个座位、只靠界面下完一局的脚本）、`tests/ui_helpers.py`
 
 ## 6. 工作方式
 
@@ -201,10 +213,12 @@ T39 中"完整卡牌、强化、融合均能执行"的部分落在 `test_m3_card
 
 ## 8. 验收清单（Definition of Done）
 
-- [ ] 一局能从选秀、部署完整打到结算（热座与人机各一遍）
-- [ ] T01–T40 全部存在且通过，断言精确到字段
-- [ ] 每个事务后 11 条不变量成立；100 局 AI 对局无非法命令、无死循环
-- [ ] 同 seed 同命令序列哈希完全一致；回放校验通过
-- [ ] 热座交接不泄露上家手牌、情报、隐藏格
-- [ ] 性能目标达标或如实记录未达标项
-- [ ] `README.md`、`CHANGELOG.md`、`TEST_REPORT.md` 齐全，未实现项与已知问题如实列出
+方括号里是 M4 结束时的真实状态；全部达成要等 M5。
+
+- [x] 一局能从选秀、部署完整打到结算（热座与人机各一遍）——界面测试里经真实点击走完三整局（T40）
+- [x] T01–T40 全部存在且通过，断言精确到字段——M4 起 T34–T36、T40 落地
+- [x] 每个事务后 11 条不变量成立；100 局 AI 对局无非法命令、无死循环——引擎每个事务提交前断言不变量；T36
+- [x] 同 seed 同命令序列哈希完全一致；回放校验通过——T34
+- [x] 热座交接不泄露上家手牌、情报、隐藏格——T35
+- [ ] 性能目标达标或如实记录未达标项——**尚未系统测量**（M5）；目前只有顺带的观测值，见 `TEST_REPORT.md`
+- [ ] `README.md`、`CHANGELOG.md`、`TEST_REPORT.md` 齐全，未实现项与已知问题如实列出——三份文件都有并如实记录；启动与操作说明在 `README.md`，M5 交付前还会补全（打包、性能、平衡）
