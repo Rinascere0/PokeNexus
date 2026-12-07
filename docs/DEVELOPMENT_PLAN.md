@@ -12,7 +12,7 @@
 | 全部规则数据（9 个 JSON） | `nexus/core/data/json/` |
 | 自动化测试（T01–T40 全覆盖 + 不变量 + 隔离 + 性能） | `tests/` |
 | 规则 AI、存档、回放、批量统计工具 | `nexus/ai/`、`nexus/app/`、`tools/` |
-| 素材与构建脚本 | `assets/`、`tools/build_assets.py` |
+| 素材（和起初的构建脚本） | `assets/`、`resource/assets`（素材仓，子模块）；`tools/build_assets.py` 已在 2026-12-07 去掉，改为运行时直接读 |
 | 启动指南、变更日志、测试报告（真实状态、失败用例、未实现项） | `README.md`、`CHANGELOG.md`、`TEST_REPORT.md` |
 | 可执行文件（环境支持时） | `dist/`（pyinstaller） |
 
@@ -40,7 +40,7 @@
 | 0.3 | PCG32 | `core/rng.py` | 对照参考实现的已知输出向量；拒绝采样无偏；同 seed 复现 |
 | 0.4 | 数据文件 | 9 个 JSON（逐行录入规则书） | `tools/validate_data.py` 通过：ID 唯一、引用存在、进化无环、牌库 40、地图 81 格、每池 ≥3 |
 | 0.5 | 数据注册表 | `core/data/defs.py`、`registry.py`、`rulesetHash` | T39：全部定义加载并解析；非法数据抛 `DataError` |
-| 0.6 | 素材管线 | `tools/build_assets.py` → `assets/` | 31 张条带图 + 清单 + 图标 + 特效；重复运行结果一致 |
+| 0.6 | 素材管线 | `tools/build_assets.py` → `assets/` | 31 张条带图 + 清单 + 图标 + 特效；重复运行结果一致（2026-12-07 起不再生成条带图：运行时直接从素材仓读，见 `PROGRESS.md` 的 0.6） |
 | 0.7 | 隔离守卫 | `tests/test_isolation.py` | AST 扫描：`core` 不引用 PyQt5 / random / time；`ai` 不引用引擎真值 |
 
 ### M1 · 核心与建局

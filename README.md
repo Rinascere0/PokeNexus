@@ -11,11 +11,41 @@ Python + PyQt5 实现的《宝可梦超融合》标准原型（9×9、每方 6 �
 在工程根目录下：
 
 ```bash
-python run.py                 # 启动图形界面（Python 3.7 + PyQt5，本机是 D:\Anaconda3\envs\py37\python.exe）
+python run.py                 # 启动图形界面（Python 3.7 + PyQt5，本机是 D:\Anaconda3\envs\py37\python.exe；3.12 上也跑过）
 python run.py --selftest      # 只做数据校验与随机数自检，不开界面
+python run.py --assets DIR    # 指定素材仓（PBE_assets）的目录；不给就自动找，也可以用环境变量 PBE_ASSETS
 ```
 
 默认窗口 1600×900（不超过屏幕），可以缩到 1180×700；1920×1080 与 1280×720 下都完整可用。
+
+**素材。** 宝可梦的图（棋子的动图、小图标）在素材仓 [PBE_assets](https://github.com/Rinascere0/PBE_assets) 里，
+本仓库以子模块挂它（`resource/` 下的 `assets`，钉在 `da19f99e`——2026-12-07 时 Pokemon_Battle_Env 钉着的那个提交；之后两边的指针各自往前走，被它接住时用的是它的那一份）：
+
+```bash
+git submodule update --init resource/assets     # 或者 git clone --recursive
+```
+
+运行时逐帧读动图、从 `icon.zip` 读小图标，只用 Qt，不需要 Pillow。没有素材仓时棋子和图标没有图：界面照常起来，
+启动时在终端里说怎么取。本工程自己的图在 `assets/` 下，一共 20 张：18 张属性图、主菜单的背景、程序图标。
+2026-12-07 之前入库的条带图和小图标已经从提交历史里拿掉：那之前克隆的仓库先 `git fetch origin`，再
+`git reset --hard origin/<分支>`（对照表在 `CHANGELOG.md`）。
+
+**两种运行方式。** 自己作为一个仓库运行，就是上面的 `python run.py`。它也可以被别的程序接住：现在是
+[Pokemon_Battle_Env](https://github.com/Rinascere0/Pokemon_Battle_Env) 的大厅，把这个仓库挂在 `games/pokenexus`，
+在大厅的导航里给它一行、主区域里给它一页。两种方式下规则、界面、存档和回放是同一份代码，差别只在入口，
+以及下面几样由谁给（`nexus/presentation/main_window.py` 的模块说明）：
+
+| | 独立运行（`run.py`） | 被接住（`MainWindow(…, embedded=True)`） |
+|---|---|---|
+| 应用的样子 | `app.py` 给 QApplication 设样式表和调色板 | 不碰 QApplication；样式表和调色板只设在自己的窗口上 |
+| 宝可梦的图 | 自己的子模块 `resource/assets`，或 `PBE_ASSETS` / `--assets` | 宿主把素材仓的目录给它（`assets=`） |
+| 存档、回放、设置 | 工程根目录下的 `saves/`、`replays/` | 宿主给的运行期目录（`data_root=`），或者单指的 `save_dir` / `replay_dir` |
+| 主菜单最后一颗按钮 | 退出 | 返回大厅：只发 `leave` 信号，回不回、回到哪由宿主定 |
+| 最小窗口 | 1180×700 | 1130×700（大厅 1440×900 的那一页放得下） |
+| 对局没结束就关 | 问要不要先保存 | 宿主调 `shutdown()`：先存一份，不弹框 |
+
+本仓库不 import 宿主，也不需要知道宿主是谁（`tests/test_isolation.py` 守着这一点）；被接住时要满足的事在
+`tests/test_host.py`。
 
 ## 怎么玩
 
@@ -52,10 +82,10 @@ python run.py --selftest      # 只做数据校验与随机数自检，不开界
 
 ## 存档与回放
 
-- 存档在 `saves/`，对局屏的"保存"按钮写入；对局没结束就关窗口时会先问。存档里有双方的完整状态（包括隐藏信息），
+- 存档在 `saves/`（被接住时在宿主给的目录里），对局屏的"保存"按钮写入；对局没结束就关窗口时会先问。存档里有双方的完整状态（包括隐藏信息），
   在本机明文保存——它不是为了防止作弊。读档时校验格式版本、规则集、不变量与哈希，不对就拒绝并说明原因，
   不会改动磁盘上的文件。
-- 回放在 `replays/`。回放文件记录 seed、全部已接受的命令和每一步的状态哈希；打开时从头重放一遍并逐步比对哈希，
+- 回放在 `replays/`（同上）。回放文件记录 seed、全部已接受的命令和每一步的状态哈希；打开时从头重放一遍并逐步比对哈希，
   对不上就提示原因。对局没结束时只能用玩家视角回放；**对局结束之后**才开放全知视角。
 - 命令行也可以校验：`python tools/replay_cli.py <回放文件>`、`python tools/replay_cli.py --save <存档文件>`。
 
@@ -86,5 +116,6 @@ python -X utf8 tools/random_smoke.py 200 1000 uniform      # 随机走完 200 �
 
 ## 环境
 
-- Python 3.7（`D:\Anaconda3\envs\py37\python.exe`），PyQt5 5.15.6
+- Python 3.7（`D:\Anaconda3\envs\py37\python.exe`），PyQt5 5.15.6。2026-12-07 起在 Python 3.12 上也跑过全套测试
+  （3.12.3、PyQt5 5.15.11 / Qt 5.15.19）；代码不用比 3.7 新的语法和库。运行期依赖只有 `PyQt5`（`requirements.txt`）
 - 界面测试与截图走 Qt 的离屏平台（`QT_QPA_PLATFORM=offscreen`），不需要显示器

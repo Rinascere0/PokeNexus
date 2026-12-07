@@ -25,9 +25,11 @@ from ..core.engine.spectator import build_spectator_view
 from ..core.events import ViewerEvent
 from ..core.model_game import GameState
 from ..core.enums import Phase
-from .save_service import ROOT, SaveError, default_path, read_payload, write_atomic
+from .paths import DEFAULT
+from .save_service import SaveError, default_path, read_payload, write_atomic
 
-REPLAY_DIR = ROOT / "replays"
+#: 默认的运行期目录是工程根目录下的 replays/（见 paths.py；不进版本管理）。宿主可以指定别的目录
+REPLAY_DIR = DEFAULT.replays
 
 
 class ReplayError(Exception):

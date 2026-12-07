@@ -1,8 +1,7 @@
-# 运行期依赖（开发环境已安装这些版本）
-PyQt5==5.15.6
+# 运行期依赖。2026-12-07 在 Python 3.12（3.12.3、PyQt5 5.15.11 / Qt 5.15.19）和 Python 3.7（3.7.12、PyQt5 5.15.9 / Qt 5.15.2）
+# 上都跑过全套测试；代码不用比 3.7 新的语法和库。
+PyQt5>=5.15.6
 
-# 仅构建工具需要：tools/build_assets.py
-Pillow==9.5.0
-
-# 仅打包需要（M5）
-pyinstaller==5.13.0
+# 素材仓（PBE_assets）是本仓库的子模块：git submodule update --init resource/assets
+# 读图只用 Qt（动图逐帧读、图标从 icon.zip 读），不需要 Pillow。以前构建条带图要 Pillow 9.5.0，2026-12-07 起没有构建期了。
+# 打包（M5）才要的 pyinstaller 不列在这里：用到时按那时的解释器定版本。

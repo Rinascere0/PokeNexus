@@ -3,6 +3,8 @@
 - nexus/core 不得引用 PyQt5、random、time；除 data/registry.py 外不得做文件读写
 - nexus/ai 不得引用规则引擎与状态模型（只能看 PlayerView）
 - nexus/presentation 不得 import nexus.core.engine.rules_engine / nexus.core.model
+- nexus/ 的任何地方都不得绝对导入 Pokemon_Battle_Env 的顶层包：嵌在它里面运行时那些包就在 sys.path 上，
+  用了它们，本仓库单独检出时就跑不了（方向只能反过来：是它 import 本工程）
 """
 
 import ast
@@ -11,6 +13,9 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NEXUS = os.path.join(ROOT, "nexus")
+
+#: Pokemon_Battle_Env 的顶层包和顶层目录
+HOST_PACKAGES = ("ai", "data", "engine", "lib", "main", "team", "tests", "tools", "ui", "web")
 
 
 def _python_files(subdir):
@@ -32,7 +37,8 @@ def _modules(tree):
             for alias in node.names:
                 yield alias.name, node
         elif isinstance(node, ast.ImportFrom):
-            yield (node.module or ""), node
+            if not node.level:                       # 相对导入永远在本工程之内
+                yield (node.module or ""), node
 
 
 def _parse(path):
@@ -119,6 +125,16 @@ class TestPresentationIsolation(unittest.TestCase):
                 if module.startswith("nexus.core.model") or "rules_engine" in module:
                     bad.append("%s:%d import %s" % (_rel(path), node.lineno, module))
         self.assertEqual(bad, [], "界面不得 import 状态模型或引擎门面：\n  " + "\n  ".join(bad))
+
+
+class TestTheHostIsNotImported(unittest.TestCase):
+    def test_nexus_does_not_import_pokemon_battle_env(self):
+        bad = []
+        for path in _python_files(""):
+            for module, node in _modules(_parse(path)):
+                if module.split(".")[0] in HOST_PACKAGES:
+                    bad.append("%s:%d import %s" % (_rel(path), node.lineno, module))
+        self.assertEqual(bad, [], "nexus/ 不得依赖宿主 Pokemon_Battle_Env：\n  " + "\n  ".join(bad))
 
 
 if __name__ == "__main__":

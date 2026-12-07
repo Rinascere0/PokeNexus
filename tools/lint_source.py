@@ -115,6 +115,16 @@ def _holds_a_string(attribute):
     return leaf in STRING_HOLDERS.get(attribute.attr, ())
 
 
+def string_literal(node):
+    """``node`` 是字符串字面量时给出它的文字，否则给出 ``None``。3.8 起解析成 ``ast.Constant``；3.7 是
+    ``ast.Str``（3.8 起弃用，在 3.12 上按名字取它是弃用警告，所以这里只认类名）。"""
+    if isinstance(node, ast.Constant):
+        return node.value if isinstance(node.value, str) else None
+    if type(node).__name__ == "Str":
+        return node.s
+    return None
+
+
 def used_names(source):
     """源码里被引用过的名字：普通引用、属性链的根、类型注释里的名字。"""
     used = set()
@@ -175,7 +185,8 @@ def scan_file(path, relative):
     path = relative.replace(os.sep, "/")
     strict = path.startswith("nexus/") and path not in ENTRY_SCRIPTS
     body = tree.body
-    docstring = body[0] if body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Str) else None
+    docstring = body[0] if body and isinstance(body[0], ast.Expr) and string_literal(body[0].value) is not None \
+        else None
     for node in body:
         if not isinstance(node, (ast.Import, ast.ImportFrom)):
             seen_code = seen_code or node is not docstring

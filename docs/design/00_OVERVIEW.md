@@ -12,7 +12,7 @@
 |---|---|---|
 | 解释器 | `D:\Anaconda3\envs\py37\python.exe` · Python 3.7.13 | 可用 dataclass / f-string / `typing`；**不可用** 海象运算符、`functools.cached_property`、PEP 585 泛型、PEP 604 联合类型 |
 | GUI | PyQt5 5.15.6 · Qt 5.15.2（无 PyQt6） | 全部界面用 PyQt5；`windows` 平台插件正常启动 |
-| 图像 | Pillow 9.5.0；Qt 自带 GIF/PNG 解码；`QMovie` 可读动图 | 构建期用 Pillow 抽帧成条带图，运行期只用 QPixmap |
+| 图像 | Pillow 9.5.0；Qt 自带 GIF/PNG 解码；`QMovie` 可读动图 | 起初构建期用 Pillow 抽帧成条带图；**2026-12-07 起运行期用 Qt 逐帧读动图，没有构建期，也不依赖 Pillow**（06_UI_DESIGN 第 7 节） |
 | 打包 | pyinstaller 5.13.0 | M5 可产出单目录可执行文件 |
 | 测试 | **无 pytest** | 测试框架定为标准库 `unittest`（`python -m unittest discover`） |
 | 字体 | 有 Microsoft YaHei UI、Segoe UI、Consolas | 界面字体栈：`Microsoft YaHei UI` → `Segoe UI`；等宽 `Consolas` |
@@ -35,7 +35,9 @@
 
 需要的 31 个形态（英文文件名即 species_id 的素材名）全部存在：pikachu/raichu，charmander/charmeleon/charizard，squirtle/wartortle/blastoise，bulbasaur/ivysaur/venusaur，pidgey/pidgeotto/pidgeot，snorlax，gastly/haunter/gengar，riolu/lucario，magikarp/gyarados，ralts/kirlia/gardevoir，eevee/flareon/vaporeon/jolteon，onix/steelix。
 
-取用方式：`tools/build_assets.py` 只复制并转换**需要的**文件到工程内 `assets/`，不整包拷贝 160MB 的素材库。地形格、UI 图标无现成素材，用 QPainter 程序化绘制。
+取用方式（2026-12-07 起）：宝可梦的图不复制进本工程，运行时直接从素材仓读。素材仓是仓库 [`PBE_assets`](https://github.com/Rinascere0/PBE_assets)，本仓库以子模块挂它（`resource/assets`）；被别的程序接住时由宿主指给它。进 `assets/` 的只有本工程自己的 20 张图（`fx/` 下 18 张属性图、`ui/bg.png`、`ui/app_icon.png`）。地形格、UI 图标无现成素材，用 QPainter 程序化绘制。
+
+以前的做法是把需要的文件用 `tools/build_assets.py` 抽成条带图和小图标复制进 `assets/`（2.6MB，31 条带图 1541 帧）；条带图带着旧版 Pillow 解码留下的残影，换了解码器就对不上，所以去掉了，连同那个脚本和 `assets/manifest.json`（`CHANGELOG.md` 的 Unreleased）。
 
 ## 4. 技术栈替换说明（规格书面向 Unity，本项目改为 Python）
 

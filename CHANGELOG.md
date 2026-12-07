@@ -11,6 +11,82 @@
 > 版本号从 M4 起随里程碑递增（`nexus/__init__.py` 的 `__version__` 现为 `0.4.0`）。M0–M3 从未赋予过版本号，
 > 它们的变更一直累积在这里，原样保留；存档与回放能不能通用看 `schema_version` 与 `rulesetHash`，不看这个版本号。
 
+### 2026-12-07 · 历史重写：旧素材管线的产物从全部历史里拿掉
+
+**不是代码改动，是提交历史变了：`develop` 上的 6 个提交和 `feat/host-seams` 上的 2 个，除了最早的那一个，提交号全变；每个提交的内容是原来的内容减去三样东西。**
+拿掉的是 M0 起入库的旧素材管线的产物：`assets/sprites/`（31 张条带图，从素材仓的动图抽出来的）、`assets/icons/`（31 张小图标，
+从素材仓的 `icon.zip` 里出来的）、`assets/manifest.json`（它们的清单）——都是素材仓 [`PBE_assets`](https://github.com/Rinascere0/PBE_assets)
+里已有东西的复制品。本工程自己的 20 张图（`assets/fx/`、`assets/ui/`）没有动；`tools/build_assets.py` 在旧提交里照旧。
+一个普通的克隆从 3.07 MiB 降到 1.09 MiB。
+
+- **怎么做的**：git-filter-repo 2.47.0，在一个只装着远端两个分支的克隆上
+  `--invert-paths --path assets/sprites --path assets/icons --path assets/manifest.json`；一条 `--atomic` 的推送把两个分支一起
+  换掉，各带一个旧值的租约（23:04）。推送之前逐个提交核对过：保留下来的每一个提交，树等于原来的树减去这三条路径，
+  父提交一一对应，作者、提交人、日期和提交说明不变（提交说明和文件里原来就没有引用提交号的地方）；那三条路径下的
+  65 个对象一个不剩。没有提交变空：8 个还是 8 个。
+- **没有变的**：`feat/host-seams` 末梢的树和重写前是同一个（树的编号相同）；规则数据、`rulesetHash`、存档和回放与这件事无关。
+- **对照表**（最早的那个提交在图片之前，号不变）：
+
+  | 旧 | 新 | 日期 | 提交 |
+  |---|---|---|---|
+  | `2e5ac91` | `2e5ac91` | 2026-11-28 | docs: 设计文档集与开发计划 |
+  | `408f5b6` | `af57898` | 2026-11-28 | M0 地基：工程骨架、PCG32、规则数据与校验、素材管线 |
+  | `9189e79` | `10e80fc` | 2026-11-28 | M1 核心与建局：状态模型、选秀、部署、地图布局、校验、移动、视野情报、探索 |
+  | `3c85379` | `db12041` | 2026-11-28 | M2 战斗：强袭与技能、伤害与异常、反击拦截警戒、场地天气连锁、延迟技能、事件渲染 |
+  | `32f8425` | `ea791d2` | 2026-11-29 | M3 系统闭环：卡牌、成长、18 个强化、融合、控制、胜利、紧急唤醒、完整轮流程 |
+  | `ddf2e3d` | `d86cda6` | 2026-11-29 | M4 可玩：PyQt5 界面、热座交接、规则 AI、存档与回放 |
+  | `757ff69` | `3fa4bb0` | 2026-12-07 | 素材改为运行时读取；可以被 Pokemon_Battle_Env 的大厅接住 |
+  | `29d48ce` | `d4e298d` | 2026-12-07 | README 和更新日志：素材仓的子模块钉在哪个提交上说准确 |
+
+- **重写之前克隆的仓库**会看到自己的分支和远端对不上：重新克隆最省事；要留着，在工程根目录执行 `git fetch origin`
+  和 `git reset --hard origin/<分支>`（工作区里会少掉那 63 个文件，它们在素材仓里）。**不要把旧历史上的分支推回来或合并
+  回来**：一次就把旧历史整段带回来。
+- **GitHub 那边**：克隆不再下载那些图，但仓库的占用不会马上降——PR 的 ref 牵着旧提交
+  （Pokemon_Battle_Env 那一次也是这样，记在它的 `docs/plans/HISTORY_REWRITE_20261207.md`）。
+
+### 2026-12-07 · 素材改为运行时读取；可以被 Pokemon_Battle_Env 的大厅接住
+
+规则数据、规则引擎、规则 AI 都没有动：`rulesetHash` 仍是 `6ea6d725…`，0.4.0 的存档和回放照常读得出，
+`tools/random_smoke.py` 和 `tools/ai_batch.py` 跑出来的数字和 `TEST_REPORT.md` 第 1 节的逐一相同。动的是素材从哪来、
+怎么读，以及主窗口被别的程序接住时要的几处口子。
+
+- **两种运行方式。** 自己作为一个仓库运行还是 `python run.py`（默认窗口、最小 1180×700、主菜单最后一颗是"退出"，
+  都和以前一样）。另外可以被别的程序接住——现在是 Pokemon_Battle_Env 的大厅，它把本仓库挂在 `games/pokenexus`，
+  在导航里给一行、主区域里给一页：`MainWindow(registry, data_root=…, embedded=True, assets=…)`。此时
+  - 不碰 `QApplication`：样式表和调色板只设在这个窗口上，宿主自己的控件照旧；
+  - 素材仓的目录、运行期目录（存档、回放、设置都在它之下）由宿主给；单指的 `save_dir` / `replay_dir` 更优先；
+  - 主菜单最后一颗是"返回大厅"（`MainMenuScreen.set_leave_text`），点了只发 `leave` 信号，回不回、回到哪由宿主定；
+  - 最小窗口是 1130×700（`EMBEDDED_MINIMUM`；大厅 1440×900 的那一页放得下）；
+  - 宿主关闭时调 `shutdown()`：对局还没结束就先存一份，不弹框（独立运行时关窗口仍然是问一句，`closeEvent`）。
+  本仓库不 import 宿主，`tests/test_isolation.py` 多一条守着这件事；被接住时要满足的事在 `tests/test_host.py`（16 个）。
+- **宝可梦的图不再复制进仓库，运行时直接从素材仓读。** 棋子的动图（`pkm/<species>.gif`）用 `QImageReader` 逐帧读出、
+  在内存里拼成条带图；小图标从素材仓的 `icon.zip` 里读。素材仓 [`PBE_assets`](https://github.com/Rinascere0/PBE_assets)
+  现在是本仓库的子模块（`resource/assets`，钉在 `da19f99e`——2026-12-07 时 Pokemon_Battle_Env 钉着的那个提交，之后两边的指针各自往前走）：
+  `git submodule update --init resource/assets`。找它的顺序（`assets.find_assets`）：宿主给的目录、环境变量 `PBE_ASSETS`
+  （或 `run.py --assets DIR`；指错了不另找）、再从本工程根目录往上找 `resource/assets/pkm`（最多三层）。
+  没有素材仓时棋子和图标没有图，界面照常起来，启动时在终端里说怎么取。
+  本工程自己的 20 张图（`assets/fx/` 下 18 张属性图、`assets/ui/bg.png`、`assets/ui/app_icon.png`）留在原处。
+  - 去掉的：`tools/build_assets.py`、`assets/sprites/`（31 张条带图）、`assets/icons/`（31 张）、`assets/manifest.json`，
+    以及 `requirements.txt` 里的 `Pillow==9.5.0` 和 `pyinstaller==5.13.0`（前者只给那个脚本用，后者 M5 打包才要）。
+    后三样（图片和清单）同一天晚上也从全部历史里拿掉了，见上面"历史重写"那一节。
+  - **和以前不同的一处（有意的）**：棋子的每一帧是 Qt 解码出来的，不是 Pillow 9.5 抽出来的。旧条带图里有残影——
+    31 个形态里 18 个、1541 帧里 324 帧，在今天的解码器（Pillow 13、Qt）给出透明的地方留着不透明的像素。
+    `tests/test_assets.py` 把"取出来的每一帧就是 `QImageReader` 读出来的那一帧"钉住了。
+  - `AssetStore` 的构造从 `AssetStore(folder)` 变成 `AssetStore(shared=None, own=OWN)`，`path()` 去掉了；
+    `available` 现在说的是素材仓在不在。
+- **运行期目录归在一处**（`nexus/app/paths.py` 的 `Dirs`）：独立运行时的默认还是工程根目录下的 `saves/`、`replays/`
+  和 `saves/settings.json`；被接住时是宿主给的目录。`Settings` 记得自己是哪个文件读来的（`path`），
+  `save()` 不带参数就写回那一个。
+- **`tools/lint_source.py` 和 `tests/ui_secrecy.py` 认字符串字面量的写法**：3.8 起 `ast.Str` 是弃用警告（3.12 上全套测试
+  带 `-W default` 会报），换成 `ast.Constant`；3.7 的解析器给的还是 `ast.Str`，所以两样都认
+  （`lint_source.string_literal`）。只认其中一种的话，在 3.7 上检查器会把每个模块的文档字符串当成 import 之前的代码。
+- **测试**：477 → 506 个用例，38 → 39 个模块。`tests/test_assets.py` 8 → 18（不依赖素材仓的那几组在任何检出里都跑，
+  读真素材仓的那一组没检出时跳过并写明原因）；新的 `tests/test_host.py` 16 个；`tests/test_isolation.py` 7 → 8；
+  `tests/test_source_hygiene.py` 10 → 11；`tests/acceptance/test_ui.py` 12 → 13。数字和这台机器上的两个例外见
+  `TEST_REPORT.md` 第 7 节。
+- **文档**：`README.md`（素材、两种运行方式）、`docs/design/06_UI_DESIGN.md` 第 7 节重写，`00_OVERVIEW.md` 第 2、3 节、
+  `01_ARCHITECTURE.md` 的目录、`docs/PROGRESS.md`、`docs/DEVELOPMENT_PLAN.md` 跟着改。
+
 ### M4 · 可玩（2026-11-29，版本 0.4.0）
 
 界面、热座交接、规则 AI、存档与回放。第一次有"对局之外"的东西：
