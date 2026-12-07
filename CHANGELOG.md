@@ -28,7 +28,7 @@
   本仓库不 import 宿主，`tests/test_isolation.py` 多一条守着这件事；被接住时要满足的事在 `tests/test_host.py`（16 个）。
 - **宝可梦的图不再复制进仓库，运行时直接从素材仓读。** 棋子的动图（`pkm/<species>.gif`）用 `QImageReader` 逐帧读出、
   在内存里拼成条带图；小图标从素材仓的 `icon.zip` 里读。素材仓 [`PBE_assets`](https://github.com/Rinascere0/PBE_assets)
-  现在是本仓库的子模块（`resource/assets`，钉在 `da19f99e`，和 Pokemon_Battle_Env 的那一份相同）：
+  现在是本仓库的子模块（`resource/assets`，钉在 `da19f99e`——2026-12-07 时 Pokemon_Battle_Env 钉着的那个提交，之后两边的指针各自往前走）：
   `git submodule update --init resource/assets`。找它的顺序（`assets.find_assets`）：宿主给的目录、环境变量 `PBE_ASSETS`
   （或 `run.py --assets DIR`；指错了不另找）、再从本工程根目录往上找 `resource/assets/pkm`（最多三层）。
   没有素材仓时棋子和图标没有图，界面照常起来，启动时在终端里说怎么取。

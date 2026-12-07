@@ -19,7 +19,7 @@ python run.py --assets DIR    # 指定素材仓（PBE_assets）的目录；不�
 默认窗口 1600×900（不超过屏幕），可以缩到 1180×700；1920×1080 与 1280×720 下都完整可用。
 
 **素材。** 宝可梦的图（棋子的动图、小图标）在素材仓 [PBE_assets](https://github.com/Rinascere0/PBE_assets) 里，
-本仓库以子模块挂它（`resource/` 下的 `assets`，钉在 v1.0.0 之后的那一个提交上，和 Pokemon_Battle_Env 的那一份相同）：
+本仓库以子模块挂它（`resource/` 下的 `assets`，钉在 `da19f99e`——2026-12-07 时 Pokemon_Battle_Env 钉着的那个提交；之后两边的指针各自往前走，被它接住时用的是它的那一份）：
 
 ```bash
 git submodule update --init resource/assets     # 或者 git clone --recursive
