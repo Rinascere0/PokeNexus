@@ -27,6 +27,8 @@ git submodule update --init resource/assets     # 或者 git clone --recursive
 
 运行时逐帧读动图、从 `icon.zip` 读小图标，只用 Qt，不需要 Pillow。没有素材仓时棋子和图标没有图：界面照常起来，
 启动时在终端里说怎么取。本工程自己的图在 `assets/` 下，一共 20 张：18 张属性图、主菜单的背景、程序图标。
+2026-12-07 之前入库的条带图和小图标已经从提交历史里拿掉：那之前克隆的仓库先 `git fetch origin`，再
+`git reset --hard origin/<分支>`（对照表在 `CHANGELOG.md`）。
 
 **两种运行方式。** 自己作为一个仓库运行，就是上面的 `python run.py`。它也可以被别的程序接住：现在是
 [Pokemon_Battle_Env](https://github.com/Rinascere0/Pokemon_Battle_Env) 的大厅，把这个仓库挂在 `games/pokenexus`，

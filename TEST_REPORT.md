@@ -154,3 +154,8 @@ T36 的 100 局 AI 对局（`TestHundredAiGames`，与 §1 的命令行跑的是
 - 被 Pokemon_Battle_Env 的大厅接住：那一侧是它的 `tests/test_game_pokenexus.py`（11 个用例）。它的 1024×640 到 1600×900 的五种窗口尺寸上各走了一遍（点行、开局、回大厅、再回来、关大厅时先存），每种的 22 条全过。
 
 这一轮里改掉的两处、和一处差点带进去的：`ast.Str` 换成 `ast.Constant` 是为了 3.12 上不带弃用警告，但 3.7 的解析器给的还是 `ast.Str`，只认新的那一版在 3.7 上把每个模块的文档字符串都当成了 import 之前的代码（检查器报 1197 处），是 3.7 上真跑了一遍才看出来的；现在两样都认，有用例守着。
+
+**之后的提交历史重写（同一天 23:04，记在 `CHANGELOG.md`）**：旧素材管线的产物（条带图、小图标、清单）从全部历史里拿掉了，
+提交号都换过。`feat/host-seams` 末梢的树和重写前是同一个（树的编号相同），所以这一节的数字照旧，没有重跑；记录这件事的
+提交只改文档（`CHANGELOG.md`、`README.md`、`docs/PROGRESS.md` 和这一段），改完跑了 `tests.test_source_hygiene` 和
+`tests.test_isolation`（19 个，过）。

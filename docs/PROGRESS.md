@@ -13,7 +13,8 @@
   （其中 100 局 AI 对局的 T36 与三整局界面走子的 T40 各占不到一分钟；界面测试走 Qt 的离屏平台）。同一套在
   Python 3.12（3.12.3、PyQt5 5.15.11）上也跑过
 - **素材仓是子模块**：`git submodule update --init resource/assets`。2026-12-07 起宝可梦的图不再抽成条带图放进仓库，
-  运行时直接从素材仓读（任务 0.6 的备注、`design/06_UI_DESIGN.md` 第 7 节）
+  运行时直接从素材仓读（任务 0.6 的备注、`design/06_UI_DESIGN.md` 第 7 节）。**同一天晚上，旧的条带图、小图标和清单
+  从全部历史里拿掉了，提交号都换过**（对照表在 `CHANGELOG.md`；重写之前克隆的仓库要重新对齐）
 - **两种运行方式**（2026-12-07）：自己作为一个仓库运行（`python run.py`），或者被别的程序接住——现在是
   Pokemon_Battle_Env 的大厅，它把本仓库挂在 `games/pokenexus`。被接住时用 `MainWindow(…, embedded=True, data_root=…,
   assets=…)`，见 `README.md`"两种运行方式"、`nexus/presentation/main_window.py` 的模块说明和 `tests/test_host.py`
