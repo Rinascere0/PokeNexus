@@ -11,6 +11,7 @@ from pathlib import Path
 from unittest import mock
 
 from nexus.ai.rule_agent import RuleAgent
+from nexus.app import save_service
 from nexus.core.actions import ActionKind
 from nexus.core.constants import tile_name
 from nexus.core.data.ruleset import Ruleset
@@ -426,7 +427,7 @@ class TestSettings(unittest.TestCase):
                 settings_module.SETTINGS_FILE = original
         self.assertEqual((settings_module.SETTINGS_FILE.parent.name, settings_module.SETTINGS_FILE.name),
                          ("saves", "settings.json"))
-        self.assertEqual(settings_module.SAVE_DIR, settings_module.SETTINGS_FILE.parent)   # 与存档放在同一个运行期目录
+        self.assertEqual(save_service.SAVE_DIR, settings_module.SETTINGS_FILE.parent)    # 与存档放在同一个运行期目录
 
 
 if __name__ == "__main__":

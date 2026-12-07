@@ -156,6 +156,13 @@ class TestHotseatHandoffOnScreen(unittest.TestCase):
         self.assertTrue(game.handbook_open)
         self.assertGreater(game.stats["handoffs"], len(game.records))
 
+    def test_the_fixed_words_of_the_interface_are_collected_whatever_the_python(self):
+        """``static_vocabulary`` 从语法树里取界面源码写死的文字（私有名字同时也是这些词的，不算泄露）：3.7 把
+        字符串解析成 ``ast.Str``，3.8 起是 ``ast.Constant``，两边都要取到；取不到的话固定用词会被当成内部名字。"""
+        words = ui_secrecy.static_vocabulary()
+        self.assertIn("结束轮次", words)
+        self.assertGreater(len(words), 10000)
+
     def test_nothing_on_screen_is_an_internal_name(self):
         """屏上写给人看的名字都该是中文。对局途中每一步都核对（``SecrecyWatch``：屏上所有文字里不许出现
         三个字母以上的英文词，面板缩写与按键名除外）；这里再核对结算屏，并确认这个检查抓得到东西。"""

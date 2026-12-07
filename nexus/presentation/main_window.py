@@ -9,12 +9,17 @@
 
 主窗口自己不接触真值，只有两处例外，都是规则允许的：对局结束后的全知视图（结算屏），
 以及开发菜单里的全图调试（正式对战里这条路是关着的）。
+
+两种运行方式。独立运行（``run.py``）：窗口就是整个应用，``app.py`` 给 ``QApplication`` 设样式表和调色板，
+存档、回放、设置在工程根目录下。嵌在别的程序里（``embedded=True``，比如 Pokemon_Battle_Env 的大厅把它放在
+一页上）：不碰 ``QApplication``，样式表和调色板只设在这个窗口上；素材目录（``assets``）和运行期目录
+（``data_root``）由宿主给；主菜单上的"退出"是"返回大厅"（``leave`` 信号）；宿主关闭时调 ``shutdown()``。
 """
 
 from pathlib import Path
 from typing import Any, Callable, Dict, Optional, Tuple
 
-from PyQt5.QtCore import QTimer
+from PyQt5.QtCore import QTimer, pyqtSignal
 from PyQt5.QtWidgets import QDialog, QMainWindow, QMessageBox, QStackedWidget
 
 from .. import __version__
@@ -24,8 +29,10 @@ from ..app import replay_service, save_service
 from ..app.agents import AgentRunner, qt_schedule
 from ..app.match_controller import ControllerState as S
 from ..app.match_controller import MatchController
+from ..app.paths import Dirs
 from ..core.actions import GameAction
 from ..core.data.registry import DataRegistry
+from . import theme
 from .assets import AssetStore
 from .screens.battle_screen import BattleScreen
 from .screens.deploy_screen import DeployScreen
@@ -43,16 +50,36 @@ PHASE_TITLES = {"DRAFT": "选秀", "DEPLOY": "部署"}
 
 class MainWindow(QMainWindow):
     TITLE = "PokéNexus"
+    MINIMUM_SIZE = (1180, 700)            # 独立运行时的最小窗口
+    EMBEDDED_MINIMUM = (1130, 700)       # 嵌在大厅的一页里时的最小尺寸：大厅 1440×900、侧栏展开时那一页放得下
+
+    leave = pyqtSignal()                  # 内嵌时点了主菜单上的"返回大厅"
 
     def __init__(self, registry: DataRegistry, settings: Optional[Settings] = None,
                  agent_factory: Callable[[], IGameAgent] = RuleAgent, schedule=qt_schedule,
-                 save_dir=None, replay_dir=None, parent=None) -> None:
+                 save_dir=None, replay_dir=None, parent=None, *, data_root=None, embedded: bool = False,
+                 assets: Optional[AssetStore] = None) -> None:
+        """``save_dir`` / ``replay_dir``：存档和回放写到哪；``data_root``：一个运行期目录（``Dirs``），
+        存档、回放和设置都在它之下——两者都没给就是独立运行的默认（工程根目录下）。
+        ``embedded``：嵌在宿主的一页里，见模块说明。``assets``：素材仓的目录或一个 ``AssetStore``。"""
         super().__init__(parent)
         self.registry = registry
+        dirs = Dirs(data_root) if data_root is not None else None
+        if settings is None and dirs is not None:
+            settings = Settings.load(dirs.settings)       # 宿主给了目录就从那里读设置，不从工程根目录
         self.settings = settings if settings is not None else Settings()
-        self.save_dir = Path(save_dir) if save_dir is not None else save_service.SAVE_DIR
-        self.replay_dir = Path(replay_dir) if replay_dir is not None else replay_service.REPLAY_DIR
-        self.assets = AssetStore()
+        if dirs is not None and self.settings.path is None:
+            self.settings.path = dirs.settings       # 宿主给了目录：设置也归那里（调用方没有另指一个文件的话）
+        self.save_dir = Path(save_dir) if save_dir is not None else (
+            dirs.saves if dirs is not None else save_service.SAVE_DIR)
+        self.replay_dir = Path(replay_dir) if replay_dir is not None else (
+            dirs.replays if dirs is not None else replay_service.REPLAY_DIR)
+        self.embedded = bool(embedded)
+        if assets is None:
+            assets = AssetStore()
+        elif not isinstance(assets, AssetStore):
+            assets = AssetStore(shared=assets)
+        self.assets = assets
         self.controller = MatchController(registry, agent_factory)
         self.runner = AgentRunner(self.controller, schedule=schedule, after_step=self.refresh)
         # 给用户看的两个提示框。测试里换掉，免得弹模态框把测试卡住
@@ -68,7 +95,12 @@ class MainWindow(QMainWindow):
         self.apply_settings()
         self.setWindowTitle(self.TITLE)
         self.resize(1600, 900)
-        self.setMinimumSize(1180, 700)
+        self.setMinimumSize(*(self.EMBEDDED_MINIMUM if self.embedded else self.MINIMUM_SIZE))
+        if self.embedded:
+            # 应用的样式表和调色板是宿主的：这个游戏的样子只设在自己的窗口上（子控件和以它为父的对话框都从这里取）
+            self.setStyleSheet(theme.stylesheet())
+            self.setPalette(theme.palette())
+            self.menu.set_leave_text("返回大厅")
         self.refresh()                     # 一开窗就把主菜单的状态摆正（"继续对局"要看有没有存档）
 
     def _build(self) -> None:
@@ -89,7 +121,10 @@ class MainWindow(QMainWindow):
         self.menu.loadGame.connect(self.load_dialog)
         self.menu.replay.connect(self.open_replay_dialog)
         self.menu.settings.connect(self.settings_dialog)
-        self.menu.quit.connect(self.close)
+        if self.embedded:
+            self.menu.quit.connect(self.leave)           # "返回大厅"：回不回、回到哪是宿主的事
+        else:
+            self.menu.quit.connect(self.close)
         for screen in self.game_screens:
             screen.submitRequested.connect(self.submit)
             screen.presentationDone.connect(self.presented)
@@ -290,8 +325,9 @@ class MainWindow(QMainWindow):
         self.refresh()
         return True
 
-    def save_game(self, path=None) -> Optional[Path]:
-        """保存到 ``saves/``（文件名带时间与 seed，不覆盖已有存档）。没有对局时返回 None。"""
+    def save_game(self, path=None, quiet: bool = False) -> Optional[Path]:
+        """保存到 ``saves/``（文件名带时间与 seed，不覆盖已有存档）。没有对局时返回 None。
+        ``quiet``：不弹框、不写状态栏（宿主正在关的时候）。"""
         engine = self.controller.engine
         if engine is None:
             return None
@@ -299,9 +335,11 @@ class MainWindow(QMainWindow):
         try:
             written = save_service.save(self.registry, engine, target, self.controller.settings())
         except (save_service.SaveError, OSError) as exc:
-            self.notify(self, "保存失败", str(exc))
+            if not quiet:
+                self.notify(self, "保存失败", str(exc))
             return None
-        self.status("已保存到 saves 目录。存档包含双方的完整状态（含隐藏信息），只在本机保存，不是防作弊机制。")
+        if not quiet:
+            self.status("已保存到 saves 目录。存档包含双方的完整状态（含隐藏信息），只在本机保存，不是防作弊机制。")
         return written
 
     # ------------------------------------------------------------------ 回放
@@ -385,6 +423,13 @@ class MainWindow(QMainWindow):
             self.battle.set_debug_view(self.controller.debug_view())
         else:
             self.battle.set_debug_view(None)
+
+    def shutdown(self) -> None:
+        """宿主把它关掉了（内嵌时用，代替 ``closeEvent``）：对局还没结束就先存一份，然后离开这一局。
+        不弹任何框——宿主正在关，没有人来答。存不下来时这一局就没了，和"不保存"一样。"""
+        if self.controller.state not in (S.IDLE, S.FINISHED):
+            self.save_game(quiet=True)
+        self.controller.close()
 
     def closeEvent(self, event) -> None:  # type: ignore[override]
         """对局还没结束就关窗口：问一下要不要先保存。"""

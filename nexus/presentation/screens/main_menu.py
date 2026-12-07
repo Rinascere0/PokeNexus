@@ -63,5 +63,9 @@ class MainMenuScreen(QWidget):
         self.buttons["load"].setEnabled(has_saves)
         self.buttons["load"].setToolTip("" if has_saves else "还没有存档")
 
+    def set_leave_text(self, text: str) -> None:
+        """最后一颗按钮上的字：独立运行时是"退出"，嵌在宿主的一页里时是"返回大厅"。"""
+        self.buttons["quit"].setText(text)
+
     def set_version(self, text: str) -> None:
         self.version.setText(text)

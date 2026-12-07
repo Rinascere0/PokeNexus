@@ -8,8 +8,15 @@
 - 阶段：**M0–M4 完成**，M5 未开始。标准原型的规则引擎（`nexus/core`）已全部实现，一局可以从选秀完整走到结算；界面、热座交接、规则 AI、
   存档与回放（`nexus/presentation`、`nexus/ai`、`nexus/app`）也已实现——在工程根目录下 `python run.py` 就能玩（热座 / 人机 / 观战）。版本 `0.4.0`
 - 全量测试：`python -X utf8 -m unittest discover -s tests -t .`（在工程根目录运行；`-X utf8` 避免中文在 GBK 控制台乱码；单跑一个文件用 `-p "test_m3_cards.py"`
-  或 `-m unittest tests.acceptance.test_ui`；解释器用 `D:\Anaconda3\envs\py37\python.exe`）。当前 **477 个用例通过**，38 个模块，约 5 分钟
-  （其中 100 局 AI 对局的 T36 与三整局界面走子的 T40 各占不到一分钟；界面测试走 Qt 的离屏平台）
+  或 `-m unittest tests.acceptance.test_ui`；解释器用 `D:\Anaconda3\envs\py37\python.exe`）。M4 结束时 477 个用例、38 个模块；
+  2026-12-07 起 **506 个用例、39 个模块**（多了素材和"被别的程序接住"的用例，`TEST_REPORT.md` 第 7 节），约 3–5 分钟
+  （其中 100 局 AI 对局的 T36 与三整局界面走子的 T40 各占不到一分钟；界面测试走 Qt 的离屏平台）。同一套在
+  Python 3.12（3.12.3、PyQt5 5.15.11）上也跑过
+- **素材仓是子模块**：`git submodule update --init resource/assets`。2026-12-07 起宝可梦的图不再抽成条带图放进仓库，
+  运行时直接从素材仓读（任务 0.6 的备注、`design/06_UI_DESIGN.md` 第 7 节）
+- **两种运行方式**（2026-12-07）：自己作为一个仓库运行（`python run.py`），或者被别的程序接住——现在是
+  Pokemon_Battle_Env 的大厅，它把本仓库挂在 `games/pokenexus`。被接住时用 `MainWindow(…, embedded=True, data_root=…,
+  assets=…)`，见 `README.md`"两种运行方式"、`nexus/presentation/main_window.py` 的模块说明和 `tests/test_host.py`
 - 跑单个测试模块不要加 `-I`（隔离模式会把当前目录移出 import 路径）
 - 改了界面之后：`python tools/ui_snapshot.py --out snapshots [--size 1280x720]` 出 12 张截图，**在本机真实平台上也跑一遍**（测试用的是离屏平台 100 DPI，
   本机是 125%——只在后者出现的布局问题已经碰到过一次）；`snapshots/` 不进版本管理，看完把里面的 `scratch/` 删掉
@@ -33,7 +40,7 @@
 | 0.3 PCG32 | [x] | `core/rng.py` | `tests/core/test_rng.py`（15） | 参考向量与官方演示一致 |
 | 0.4 数据文件 | [x] | `core/data/json/` 8 个 JSON + `manifest.json` | `tools/validate_data.py` | 校验器抓到 3 处录入错误并已修正：漏录能量球/高速移动；翅膀攻击错给火恐龙 |
 | 0.5 数据注册表 | [x] | `core/data/defs.py`、`ruleset.py`、`validate.py`、`validate_content.py`、`registry.py` | `tests/test_data.py`（T39 数据部分，34） | `Ruleset` 是"原始字典 + 类型化属性"包装类 |
-| 0.6 素材管线 | [x] | `tools/build_assets.py` → `assets/`（2.6MB，31 条带图 1541 帧 + 31 图标 + 18 特效） | `tests/test_assets.py`（8，含重复构建逐字节一致） | |
+| 0.6 素材管线 | [x] | `tools/build_assets.py` → `assets/`（2.6MB，31 条带图 1541 帧 + 31 图标 + 18 特效） | `tests/test_assets.py`（8，含重复构建逐字节一致） | **2026-12-07 改掉**：不再生成条带图，运行时直接从素材仓（子模块 `resource/assets`）读；`build_assets.py`、`assets/sprites/`、`assets/icons/`、`assets/manifest.json` 删除，`tests/test_assets.py` 改写为 18 个用例。原因是旧条带图带着 Pillow 9.5 解码留下的残影，而 3.12 上装不回 Pillow 9.5（`design/06_UI_DESIGN.md` 第 7 节、`CHANGELOG.md`） |
 | 0.7 隔离守卫 | [x] | `tests/test_isolation.py`（7） | — | AI、界面目录为空时相应用例自动跳过 |
 
 ## M1 · 核心与建局 —— 已完成（2026-11-28）

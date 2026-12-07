@@ -1,5 +1,6 @@
 """源码卫生检查（tools/lint_source.py）的两件事：仓库现在是干净的；检查器对每类残留都抓得到、对合法写法不误报。"""
 
+import ast
 import importlib.util
 import os
 import tempfile
@@ -100,6 +101,17 @@ class TestCheckerAcceptsLegitimateCode(unittest.TestCase):
                   "    if False:\n"
                   "'''\n")
         self.assertEqual(scan_snippet(source), [])
+
+    def test_a_string_literal_is_known_on_every_python(self):
+        """模块文档字符串靠它认：3.7 把字符串解析成 ``ast.Str``，3.8 起是 ``ast.Constant``（旧写法 ``ast.Str``
+        在 3.12 上是弃用警告）。只认其中一种，在另一个版本上每个模块的文档字符串都会被当成"import 之前的
+        代码"，检查器报出一千多处。"""
+        def first(source):
+            return ast.parse(source).body[0].value
+
+        self.assertEqual([LINT.string_literal(first(source)) for source in ("'文字'", '"文字"', "b'bytes'", "1", "NAME")],
+                         ["文字", "文字", None, None, None])
+        self.assertEqual(scan_snippet('"""文档字符串\n有第二行"""\nimport os\nprint(os.sep)\n', "nexus/core/x.py"), [])
 
     def test_aggregate_reexport_module_is_skipped(self):
         findings = scan_snippet("from .enums import Phase, Terrain\n", "nexus/core/model.py")

@@ -114,21 +114,28 @@
 
 **与设计初稿的差别（如实记录）**：初稿表里的"施法者闪白 / 目标闪红""强袭的短促冲撞""治疗与护盾的光晕""击倒时精灵淡出、底座碎裂""拾取时遮罩淡出""天气的全屏色调变化""场地的淡入"**都没有做**，对应的只有上表的飘字、滑动、特效图与横幅。规格书把"动画大制作"列在交付范围之外；这些属于可以在 M5 或之后补的打磨项，不影响规则结果，也没有记为已完成。
 
-## 7. 素材管线（`tools/build_assets.py`）
+## 7. 素材（`presentation/assets.py`）
 
-输入：素材库路径（命令行参数，默认 `D:\PythonProjects\Pokemon_Battle_Env\resource`）。输出：工程内 `assets/`。
+2026-12-07 起没有构建期：宝可梦的图运行时直接从素材仓读，本工程只留自己的图。原先的 `tools/build_assets.py`
+（Pillow 抽帧成条带图，连同 `assets/sprites/`、`assets/icons/`、`assets/manifest.json`）去掉了。
 
-| 输出 | 处理 |
-|---|---|
-| `assets/sprites/<species>.png` | 逐帧读取 GIF（Pillow 合成为整幅画面），统一到同一画布，横向拼成一条条带图；31 个文件 |
-| `assets/manifest.json` | 每个形态：帧数、每帧时长、帧宽高；图标尺寸；特效映射 |
-| `assets/icons/<species>.png` | 直接复制小图标 |
-| `assets/fx/<element>.png` | 18 个属性特效，文件名转小写 |
-| `assets/ui/bg.png` | 背景图（可选缩小到 1098×902 以内） |
-| `assets/ui/app_icon.png` | 由 `avatar.png` 缩放到 256×256 |
+| 图 | 从哪来 | 怎么读 |
+|---|---|---|
+| 棋子（31 个形态的动图） | 素材仓 `pkm/<species>.gif` | `QImageReader` 逐帧读，每一帧落在第一帧的画布上，按 (形态, 高度) 合成一条内存里的条带图；用到某个高度时 `SmoothTransformation` 缩放一次并缓存 |
+| 小图标 | 素材仓 `icon.zip` 里的 `icon/<species>.png` | 从压缩包直接读，按整数倍 `FastTransformation` 放大保持像素感 |
+| 18 张属性特效 | 本工程 `assets/fx/<element>.png` | 等比缩放到需要的尺寸以内，按 (属性, 尺寸) 缓存 |
+| 主菜单的背景、程序图标 | 本工程 `assets/ui/bg.png`、`assets/ui/app_icon.png` | 直接读 |
 
-运行期 `presentation/assets.py`：按需加载条带图 → 按当前格尺寸缩放一次并缓存 `QPixmap` 列表；小图标按整数倍 `FastTransformation` 放大保持像素感；精灵用 `SmoothTransformation`。`assets/` 体积小，纳入版本管理；`build_assets.py` 可重复运行且结果逐字节一致。
+素材仓在哪（`find_assets`）：环境变量 `PBE_ASSETS` 说了算（指错了不另找，启动时说明）；没有它就从本工程的根目录往上
+找 `resource/assets/pkm`，最多三层——独立运行时是自己挂的子模块，被 Pokemon_Battle_Env 接住时是它的那一份
+（本工程在它下面两级）。被接住时宿主也可以直接把目录给 `MainWindow(assets=…)`。找不到素材仓时棋子和图标没有图，
+界面照常起来。
 
+**和以前的一处不同（有意的）**：棋子的每一帧现在是 Qt 解码出来的，不是 Pillow 9.5 抽出来的。旧条带图里有残影
+（31 个形态里 18 个、1541 帧里 324 帧，在今天的解码器给出透明的地方留着不透明的像素）；Pillow 13 和 Qt 在每一帧上
+都一致。`tests/test_assets.py` 把"取出来的每一帧就是 `QImageReader` 读出来的那一帧"钉住了。
+
+## 8. 设置项
 ## 8. 设置项
 
 存在 `saves/settings.json`（运行期目录，不进版本管理）；文件缺失、损坏或有陌生的键都按默认值处理，设置出问题不让程序起不来。

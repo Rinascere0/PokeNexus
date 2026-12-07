@@ -35,6 +35,14 @@ def private_strings(view: Dict[str, Any]) -> Set[str]:
     return out
 
 
+def _string_literal(node):
+    """字符串字面量的文字（否则 ``None``）：3.7 把它解析成 ``ast.Str``，3.8 起是 ``ast.Constant``
+    （同 ``tools/lint_source.py`` 的 ``string_literal``）。"""
+    if isinstance(node, ast.Constant):
+        return node.value if isinstance(node.value, str) else None
+    return node.s if type(node).__name__ == "Str" else None
+
+
 def static_vocabulary() -> str:
     """界面源码里写死的全部文字，连成一个大字符串。私有名字如果同时是这些固定用词里的词，就不能拿它当泄露的
     证据：比如卡牌「进化石」的名字，也是单位面板里"进化石或碎片"这句说明里的词。"""
@@ -44,8 +52,9 @@ def static_vocabulary() -> str:
         parts = []
         for path in sorted(root.rglob("*.py")):
             for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-                if isinstance(node, ast.Str) and node.s:
-                    parts.append(node.s)
+                text = _string_literal(node)
+                if text:
+                    parts.append(text)
         _VOCABULARY = "\n".join(parts)
     return _VOCABULARY
 

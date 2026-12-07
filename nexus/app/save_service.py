@@ -18,6 +18,7 @@ from typing import Any, Dict, List, Optional
 
 from nexus import SCHEMA_VERSION, __version__
 from ..core.data.registry import DataRegistry
+from .paths import DEFAULT
 from ..core.engine.invariants import InvariantError
 from ..core.engine.invariants import check as check_invariants
 from ..core.engine.rules_engine import RulesEngine
@@ -28,9 +29,8 @@ class SaveError(Exception):
     """存档写不进去或读不出来。原因见消息。"""
 
 
-#: 运行期目录都在工程根目录下，与从哪个工作目录启动无关（不进版本管理）
-ROOT = Path(__file__).resolve().parents[2]
-SAVE_DIR = ROOT / "saves"
+#: 默认的运行期目录是工程根目录下的 saves/（见 paths.py；不进版本管理）。宿主可以指定别的目录
+SAVE_DIR = DEFAULT.saves
 
 
 def default_path(directory: Path, seed: int, now: Optional[float] = None) -> Path:

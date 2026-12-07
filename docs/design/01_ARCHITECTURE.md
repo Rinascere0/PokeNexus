@@ -70,7 +70,8 @@ PokeNexus/
 │  │  ├─ match_controller.py      # 对局控制器：驱动阶段、叫 AI、决定"现在该给谁看什么"（不依赖 Qt）
 │  │  ├─ agents.py                # HumanAgent、AgentRunner（QTimer 逐条要命令）、agent_name
 │  │  ├─ save_service.py          # 原子写、加载校验、write_atomic、运行期目录
-│  │  └─ replay_service.py        # 导出、重放并校验哈希、ReplayPlayer
+│  │  ├─ replay_service.py        # 导出、重放并校验哈希、ReplayPlayer
+│  │  └─ paths.py                 # 运行期目录（`Dirs`：存档、回放、设置）：独立运行时的默认值是工程根目录；被接住时由宿主给
 │  ├─ ai/
 │  │  ├─ ai_weights.json          # 规则 AI 的权重（调参文件，不是规则数据，不进 rulesetHash）
 │  │  ├─ base.py                  # AgentContext、IGameAgent
@@ -83,8 +84,8 @@ PokeNexus/
 │  │  └─ rule_agent.py            # RuleAgent
 │  └─ presentation/
 │     ├─ app.py                   # QApplication、字体回退、全局样式表；run_gui()、ensure_app()
-│     ├─ main_window.py           # 主窗口：各屏、交接遮罩、存档 / 回放 / 设置 / 开发菜单的黏合层
-│     ├─ assets.py                # 素材加载与缓存（条带图、图标、特效）
+│     ├─ main_window.py           # 主窗口：各屏、交接遮罩、存档 / 回放 / 设置 / 开发菜单的黏合层；两种运行方式（独立 / 被接住）
+│     ├─ assets.py                # 素材：宝可梦的图从素材仓读（`find_assets`、`AssetStore`），本工程自己的图从 assets/ 读
 │     ├─ theme.py                 # 颜色、字体、样式表
 │     ├─ animator.py              # 事件队列 → 动画播放
 │     ├─ events.py                # 给控件直接送鼠标 / 键盘事件（测试与截图工具用）
@@ -100,14 +101,14 @@ PokeNexus/
 │     └─ screens/                 # main_menu.py、draft_screen.py、deploy_screen.py、battle_screen.py、handoff_screen.py、
 │                                 # result_screen.py、replay_screen.py、dialogs.py、choice_dialogs.py、confirm_bubble.py
 ├─ tools/
-│  ├─ build_assets.py             # 从素材库抽取需要的图到 assets/
 │  ├─ validate_data.py            # 独立的数据校验 CLI
 │  ├─ lint_source.py             # 源码卫生检查：未使用的导入、文件尾残留、枚举假值判断
 │  ├─ random_smoke.py            # 随机整局冒烟 + 逐事件可见性检查
 │  ├─ ai_batch.py                 # 无界面批量对局 → CSV
 │  ├─ replay_cli.py               # 命令行回放 / 存档校验
 │  └─ ui_snapshot.py              # 界面截图（核对布局用）
-├─ assets/                        # 由 build_assets.py 生成，纳入版本管理（体积小）
+├─ resource/assets/               # 素材仓 PBE_assets，子模块：pkm/<species>.gif（棋子）、icon.zip（小图标）；不进本仓库
+├─ assets/                        # 本工程自己的图，纳入版本管理（20 张：fx/ 18 张、ui/bg.png、ui/app_icon.png）
 ├─ tests/                         # 见 DEVELOPMENT_PLAN 第 5 节
 ├─ saves/  replays/               # 运行期生成（存档、设置、回放；不进版本管理）
 ```
