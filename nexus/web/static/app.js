@@ -390,7 +390,7 @@ function renderDeploy(screen, data) {
   const waiting = !info || info.submitted || data.state !== "ACTING";
   if (!waiting && UI.dStart === null) UI.deployReset();
   const wrap = h("div", "deploy");
-  wrap.appendChild(deploySteps(info, waiting));
+  wrap.appendChild(deploySteps(info, waiting, data));
   const center = h("div", "col center");
   center.style.flex = "1";
   const boardwrap = h("div", "boardwrap");
@@ -403,7 +403,7 @@ function renderDeploy(screen, data) {
   screen.appendChild(wrap);
 }
 
-function deploySteps(info, waiting) {
+function deploySteps(info, waiting, data) {
   const steps = h("div", "panel steps");
   steps.appendChild(h("h3", "", "部署"));
   const names = ["初始伙伴", "潜伏伙伴", "确认部署"];
@@ -412,8 +412,8 @@ function deploySteps(info, waiting) {
   else if (UI.dStart === null) states.push("active", "todo", "todo");
   else if (UI.dUnit === null) states.push("done", "active", "todo");
   else states.push("done", "done", "active");
-  const details = [info ? "初始：" + deployInitialName(info) : "—",
-                   UI.dUnit ? deployUnitName(UI.dUnit) : "待选",
+  const details = [info ? "初始：" + deployInitialName(info, data) : "—",
+                   UI.dUnit ? deployUnitName(UI.dUnit, data) : "待选",
                    UI.dTile !== null ? tileName(UI.dTile) : "待选"];
   names.forEach((name, index) => {
     const box = h("div", "stepbox " + states[index]);
@@ -429,13 +429,13 @@ function deploySteps(info, waiting) {
   return steps;
 }
 
-function deployInitialName(info) {
-  const unit = (LAST.data.deploy_roster || []).find(row => row.id === info.initial_unit_id);
+function deployInitialName(info, data) {
+  const unit = (data.deploy_roster || []).find(row => row.id === info.initial_unit_id);
   return unit ? unit.name : "—";
 }
 
-function deployUnitName(unitId) {
-  const unit = (LAST.data.deploy_roster || []).find(row => row.id === unitId);
+function deployUnitName(unitId, data) {
+  const unit = (data.deploy_roster || []).find(row => row.id === unitId);
   return unit ? unit.name : "—";
 }
 
@@ -577,7 +577,7 @@ function battleRoster(data) {
     const line = h("div", "muted small");
     const span = h("span", SIDE_CLASS[side.side], SIDE_NAME[side.side]);
     line.appendChild(span);
-    line.appendChild(document.createTextNode(" 宣言：%s · 遗迹 %d · 击倒 %d · RP %s"
+    line.appendChild(h("span", "", " 宣言：%s · 遗迹 %d · 击倒 %d · RP %s"
       .replace("%s", side.declaration ? "有" : "—").replace("%d", side.relics)
       .replace("%d", side.defeated).replace("%s", side.rp)));
     panel.appendChild(line);
