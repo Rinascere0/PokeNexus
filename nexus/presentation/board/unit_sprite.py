@@ -61,13 +61,14 @@ def draw_unit(painter: QPainter, rect: QRectF, unit: UnitModel, assets: AssetSto
 
     if unit.max_hp > 0:
         ratio = max(0.0, min(1.0, unit.hp / float(unit.max_hp)))
-        bar = QRectF(base.left(), rect.bottom() - side * 0.11, base.width(), side * 0.06)
+        bar = QRectF(base.left(), rect.bottom() - side * 0.11, base.width(), side * 0.065)
         painter.setPen(QPen(QColor("#0b0f17"), 1.0))
         painter.setBrush(QColor("#0b0f17"))
         painter.drawRect(bar)
         painter.setBrush(QColor(_hp_color(ratio)))
         painter.setPen(Qt.NoPen)
-        painter.drawRect(QRectF(bar.left(), bar.top(), bar.width() * ratio, bar.height()))
+        inner = bar.adjusted(1.0, 1.0, -1.0, -1.0)
+        painter.drawRect(QRectF(inner.left(), inner.top(), inner.width() * ratio, inner.height()))
 
     painter.setPen(QPen(QColor("#ffe08a")))
     painter.setFont(theme.font(max(7, int(side * 0.17)), bold=True))
@@ -95,9 +96,17 @@ def draw_unit(painter: QPainter, rect: QRectF, unit: UnitModel, assets: AssetSto
 
     painter.setOpacity(alpha)
     if selected:
-        painter.setPen(QPen(theme.HIGHLIGHT["select"], 2.2))
+        # 选中：阵营色的外环加白色的四角——找得到自己的棋子，也知道是哪一方（《UI 优化方案》§5）
+        ring = QColor(theme.SIDE_COLOR.get(unit.owner, theme.MUTED))
+        painter.setPen(QPen(ring, 2.4))
         painter.setBrush(Qt.NoBrush)
-        painter.drawRoundedRect(rect.adjusted(2.5, 2.5, -2.5, -2.5), 5, 5)
+        painter.drawRoundedRect(rect.adjusted(2.0, 2.0, -2.0, -2.0), 5, 5)
+        side_length = rect.width() * 0.16
+        painter.setPen(QPen(QColor(theme.OUTLINE["select"]), 2.0, Qt.SolidLine, Qt.FlatCap))
+        for cx, cy, dx, dy in ((rect.left() + 2, rect.top() + 2, 1, 1), (rect.right() - 2, rect.top() + 2, -1, 1),
+                               (rect.left() + 2, rect.bottom() - 2, 1, -1), (rect.right() - 2, rect.bottom() - 2, -1, -1)):
+            painter.drawLine(QPointF(cx, cy), QPointF(cx + dx * side_length, cy))
+            painter.drawLine(QPointF(cx, cy), QPointF(cx, cy + dy * side_length))
     painter.restore()
 
 

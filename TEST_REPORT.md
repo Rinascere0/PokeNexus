@@ -159,3 +159,26 @@ T36 的 100 局 AI 对局（`TestHundredAiGames`，与 §1 的命令行跑的是
 提交号都换过。`feat/host-seams` 末梢的树和重写前是同一个（树的编号相同），所以这一节的数字照旧，没有重跑；记录这件事的
 提交只改文档（`CHANGELOG.md`、`README.md`、`docs/PROGRESS.md` 和这一段），改完跑了 `tests.test_source_hygiene` 和
 `tests.test_isolation`（19 个，过）。
+
+## 8. 2026-12-12：界面重构（按《战棋 UI 重构方案》）
+
+不是里程碑，是一轮视图层重构（`CHANGELOG.md` 的 Unreleased、`docs/design/06_UI_DESIGN.md` 第 2 / 4 / 5 节）。
+规则数据、规则引擎、命令与投影一概没动，`rulesetHash` 不变（`6ea6d725…`）。改动全部在 `nexus/presentation/` 的 12 个文件（新增 `panels/roster_panel.py`）与文档，
+外加 `tests/acceptance/test_ui_screens.py` 的**两条声明过的断言**：部署屏不再把
+整片棋盘调暗（断言改为 `dimmed == set()`），选定起点的高亮从 `target` 改为新的 `start`（金色描边）——
+两条旧断言各自固化了旧的画法。Linux、离屏平台、Python 3.12.3 · PyQt5 5.15.11：
+
+| 检查 | 结果 |
+|---|---|
+| `-m unittest discover -s tests -t .` | **506 个，210.6 秒，1 个失败，0 个错误**。失败的仍是第 7 节那条 `TestScroller`（这台机器没有中文字体），改动前的基线同样只有它 |
+| `tools/lint_source.py` | 通过 |
+| `tools/validate_data.py` | 通过，`rulesetHash` 仍是 `6ea6d725…` |
+| `tools/ui_snapshot.py`（1600×900、1280×720 各一遍） | 12 张截图正常；展开情报手册后棋盘在默认尺寸下没有变小（对应的用例原样通过） |
+
+跑的过程中抓到并修掉的一个真问题：部署屏左侧的新步骤框在交接之后还留着上一位玩家的部署详情（初始伙伴、起点、
+潜伏伙伴的名字）——保密核对当场拦下（`test_a_hidden_pick_is_revealed_to_its_owner_only` 失败），改成
+`reset()` 时把三个步骤框一起清空。
+
+Python 3.7 没有再跑整套（本机没有 3.7 环境，`tools/py37_env.sh` 可重建）：改动的 11 个界面文件逐一过了
+`ast` 的 3.7 语法检查，没有引入 3.8+ 的写法。随机对局冒烟与 AI 批量统计这一轮没有重跑——引擎一行没动，
+全套里 T36 的 100 局 AI 对局照常通过。

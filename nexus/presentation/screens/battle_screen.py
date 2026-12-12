@@ -22,14 +22,14 @@ from ..assets import AssetStore
 from ..board.board_view import BoardView
 from ...core.actions import CommandOption
 from ...core.enums import ActionKind as Kind
-from ..panels import Scroller, label
+from ..panels import label
 from ..panels.action_bar import ActionBar
 from ..panels.hand_view import HandView
 from ..panels.handbook_view import HandbookView, board_legend, map_terrains
 from ..panels.hud import HudBar
 from ..panels.log_view import LogView
+from ..panels.roster_panel import RosterPanel
 from ..panels.unit_panel import UnitPanel
-from ..panels.victory_panel import VictoryPanel
 from ..settings import Settings
 from ..view_model import (BoardModel, build_board, debug_overlay, event_lines, get_registry, own_powers_lines, unit_of,
                           unit_texts)
@@ -37,6 +37,9 @@ from ..battle_text import choice_title, describe, enemy_lines, pick_line
 from .choice_dialogs import choose_augment, pick_option
 from .confirm_bubble import ConfirmBubble
 from ..targeting import footprint, group_of, momentum_skip, momentum_tiles, path_of, start_targeting, target_tile
+
+#: 右侧操作台的宽度（与底部工具区对齐）
+CONSOLE_WIDTH = 392
 
 
 class BattleScreen(QWidget):
@@ -53,13 +56,17 @@ class BattleScreen(QWidget):
         self.choose = choose if choose is not None else choose_augment     # 强化 / 裂隙的选择框
         self.pick = pick if pick is not None else pick_option             # "从几项里选一项"
         root = QVBoxLayout(self)
-        root.setContentsMargins(8, 6, 8, 6)
+        root.setContentsMargins(10, 6, 10, 8)
         root.setSpacing(6)
         self.hud = HudBar()
         self.hud.settings.clicked.connect(lambda: self.settingsRequested.emit())
         root.addWidget(self.hud)
         middle = QHBoxLayout()
         middle.setSpacing(8)
+        # 左栏：己方伙伴名单与胜利进度；窄窗口放不下棋盘时整体收起（见 _refit_roster）
+        self.roster = RosterPanel(assets)
+        self.roster.unitSelected.connect(self._roster_pick)
+        middle.addWidget(self.roster)
         board_column = QVBoxLayout()                 # 棋盘 + 它下面的一行图例
         board_column.setContentsMargins(0, 0, 0, 0)
         board_column.setSpacing(2)
@@ -72,44 +79,27 @@ class BattleScreen(QWidget):
                             small=True)
         board_column.addWidget(self.legend)
         middle.addLayout(board_column, 1)
-        # 右栏的四个面板整体放在一个滚动区里：窗口矮的时候（最小 1180×700，或者屏幕缩放更大）它们保持各自的最小高度，
-        # 整栏滚动，不会互相压在一起（以前"结束轮次"会被手牌区盖掉半截）。右栏连滚动条共 400 像素宽，与底下的工具条对齐
+        # 右侧操作台（《UI 优化方案》§4.2）：单位面板、行动栏、固定在底部的上下文与工具。
+        # 不再整栏滚动：常用操作区始终可见，滚动只发生在行动栏内部——整个详情区最多一个滚动容器
         self.side = QWidget()
-        self.side.setMinimumWidth(386)
-        self.side.setMaximumWidth(396)
+        self.side.setMinimumWidth(CONSOLE_WIDTH - 6)
+        self.side.setMaximumWidth(CONSOLE_WIDTH + 4)
         column = QVBoxLayout(self.side)
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(6)
-        self.victory = VictoryPanel()
         self.unit_panel = UnitPanel(assets)
+        self.unit_panel.setMinimumHeight(118)
         self.action_bar = ActionBar()
-        self.hand = HandView()
-        self.unit_panel.setMinimumHeight(130)
-        self.action_bar.setMinimumHeight(160)
-        self.hand.setMinimumHeight(96)
-        for widget, stretch in ((self.victory, 0), (self.unit_panel, 4), (self.action_bar, 5), (self.hand, 2)):
-            column.addWidget(widget, stretch)
-        self.side_scroll = Scroller("side_scroll")
-        self.side_scroll.box.addWidget(self.side)
-        middle.addWidget(self.side_scroll)
-        self.handbook = HandbookView(get_registry().ruleset)
-        self.handbook.hide()                         # 顶栏的"情报手册"按钮按下去才展开
-        self.hud.handbook.toggled.connect(self.handbook.setVisible)
-        middle.addWidget(self.handbook)
-        root.addLayout(middle, 1)
-        bottom = QHBoxLayout()
-        bottom.setSpacing(8)
-        self.log = LogView()
-        self.log.setFixedHeight(132)
-        bottom.addWidget(self.log, 1)
-        tools = QWidget()
-        tools.setFixedWidth(400)
-        box = QVBoxLayout(tools)
-        box.setContentsMargins(0, 0, 0, 0)
-        box.setSpacing(4)
+        self.action_bar.setMinimumHeight(150)
+        column.addWidget(self.unit_panel, 0)
+        column.addWidget(self.action_bar, 1)
+        context = QWidget()
+        context_box = QVBoxLayout(context)
+        context_box.setContentsMargins(0, 0, 0, 0)
+        context_box.setSpacing(4)
         self.hint = label("", name="battle_hint", wrap=True)
         self.hint.setAlignment(Qt.AlignTop)
-        box.addWidget(self.hint, 1)
+        context_box.addWidget(self.hint, 1)
         row = QHBoxLayout()
         self.skip = QPushButton("跳过动画")
         self.save = QPushButton("保存")
@@ -127,8 +117,24 @@ class BattleScreen(QWidget):
         self.export.clicked.connect(lambda: self.exportRequested.emit())
         self.debug.toggled.connect(lambda on: self.debugToggled.emit(on))
         self.choice_button.clicked.connect(self._choice_button)
-        box.addLayout(row)
-        bottom.addWidget(tools)
+        context_box.addLayout(row)
+        column.addWidget(context, 0)
+        middle.addWidget(self.side)
+        self.handbook = HandbookView(get_registry().ruleset)
+        self.handbook.hide()                         # 顶栏的"情报手册"按钮按下去才展开
+        self.hud.handbook.toggled.connect(self.handbook.setVisible)
+        self.hud.handbook.toggled.connect(lambda _checked: self._refit_roster())
+        middle.addWidget(self.handbook)
+        root.addLayout(middle, 1)
+        bottom = QHBoxLayout()
+        bottom.setSpacing(8)
+        # 底部一排：手牌（横排卡片）与战报（《UI 优化方案》§4.3）
+        self.hand = HandView()
+        self.hand.setMinimumWidth(420)
+        bottom.addWidget(self.hand, 5)
+        self.log = LogView()
+        self.log.setFixedHeight(132)
+        bottom.addWidget(self.log, 6)
         root.addLayout(bottom)
         # ---- 不是布局里的控件
         self.bubble = ConfirmBubble(self)
@@ -176,7 +182,7 @@ class BattleScreen(QWidget):
         self.bubble.hide()
         self.board.clear()
         self.hud.clear()
-        self.victory.clear()
+        self.roster.clear()
         self.unit_panel.clear()
         self.action_bar.clear()
         self.hand.clear()
@@ -199,6 +205,7 @@ class BattleScreen(QWidget):
         self.board.set_model(build_board(view), viewer)
         self.momentum = momentum_tiles(self.options)
         self.choice_button.setVisible(False)
+        self._refit_roster()
         self._refresh()
         if interactive and self._choice_kind() is not None and not self._choice_open:
             self._choice_open = True
@@ -388,6 +395,27 @@ class BattleScreen(QWidget):
 
     def resizeEvent(self, _event) -> None:  # type: ignore[override]
         self._place_bubble()
+        self._refit_roster()
+
+    def _refit_roster(self) -> None:
+        """窄窗口（或展开情报手册）时收起左栏名单：棋盘面积优先于次要面板（《UI 优化方案》§4.1）。
+        估算按当前高度下棋盘需要的宽度来：名单收起之后棋盘不该比它本来就有的格子更小。"""
+        if self.view is None or self.height() < 200:
+            return
+        board_height = max(1, self.height() - self.hud.height() - self.log.height() - 34)
+        margin = self.board._margin() * 2 + 10
+        cell = max(1, (board_height - self.legend.height() - margin) // 9)
+        need = cell * 9 + margin
+        extras = self.side.width() + (self.handbook.width() if self.handbook.isVisible() else 0)
+        room = self.width() - extras - 30
+        self.roster.setVisible(room - self.roster.width() >= need)
+
+    def _roster_pick(self, unit_id: int) -> None:
+        """左栏名单上点了一行：等同在棋盘上点这只单位。"""
+        if self.view is None or unit_of(self.view, unit_id) is None:
+            return
+        self.selected = unit_id
+        self._refresh()
 
     def _place_bubble(self) -> None:
         if self.pending is not None:
@@ -462,6 +490,7 @@ class BattleScreen(QWidget):
         self.board.set_highlights(highlights)
         self.board.set_paths(paths)
         self.board.set_selected("own:%d" % self.selected if self.selected is not None else None)
+        self.roster.set_selected(self.selected)
         self._show_panels()
         self.unit_panel_show()
         self._apply_debug()
@@ -476,7 +505,7 @@ class BattleScreen(QWidget):
             return
         self._panels = inputs
         self.hud.set_view(self.view)
-        self.victory.set_view(self.view)
+        self.roster.set_view(self.view)             # 胜利进度在左栏名单的底部（由它一并刷新）
         self.hand.set_view(self.view)
         self.handbook.show_view(self.view)
         self.action_bar.set_context(self.view, self.options, self.selected, self.interactive)

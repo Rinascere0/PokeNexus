@@ -1,10 +1,11 @@
 """单位面板（设计 06 §2）：选中的己方单位的身份、HP / EP / XP / RP、疲劳、护盾、异常与技能；
-没有选中单位时显示悬停格的情报（地形、线索、最后已知敌人）。"""
+没有选中单位时显示悬停格的情报（地形、线索、最后已知敌人）。HP 画成一条带数值的血条（《UI 优化方案》§4.2），
+不用字符拼出。"""
 
 from typing import Any, Dict, List, Optional, Tuple
 
-from PyQt5.QtCore import Qt, pyqtSignal
-from PyQt5.QtGui import QPixmap
+from PyQt5.QtCore import QRectF, Qt, pyqtSignal
+from PyQt5.QtGui import QColor, QPainter, QPen, QPixmap
 from PyQt5.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
 
 from .. import theme
@@ -16,9 +17,57 @@ SHAPE_NAMES = {"self": "自身", "melee": "近战", "line": "直线", "blast": "
                "global": "全图"}
 
 
-def hp_bar(hp: int, max_hp: int) -> str:
-    filled = int(round(10 * max(0, min(1, hp / float(max_hp or 1)))))
-    return "▓" * filled + "░" * (10 - filled)
+class HpBar(QFrame):
+    """一条血条：底槽加分段填充，颜色随比例变化；旁边写数值。"""
+
+    def __init__(self, parent=None) -> None:
+        super().__init__(parent)
+        self.setObjectName("unit_hp_bar")
+        self.setFixedHeight(14)
+        self.ratio = 0.0
+        self.label = label("", name="unit_hp_text", small=True)
+        self.label.setMinimumWidth(64)
+        self.label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        row = QHBoxLayout(self)
+        row.setContentsMargins(0, 2, 4, 2)
+        row.setSpacing(6)
+        self.track = HpTrack(self)
+        row.addWidget(self.track, 1)
+        row.addWidget(self.label)
+        self.set_hp(0, 0)
+
+    def set_hp(self, hp: int, max_hp: int) -> None:
+        self.ratio = max(0.0, min(1.0, hp / float(max_hp or 1)))
+        self.label.setText("HP %d/%d" % (hp, max_hp) if max_hp else "")
+        self.track.update()
+
+    def color(self) -> QColor:
+        if self.ratio > 0.6:
+            return QColor(theme.GREEN)
+        return QColor("#f4d03f") if self.ratio > 0.3 else QColor(theme.CORAL)
+
+
+class HpTrack(QFrame):
+    """血条的槽与填充（画在 HpBar 里左侧的这块）。"""
+
+    def __init__(self, owner: HpBar, parent=None) -> None:
+        super().__init__(parent)
+        self.owner = owner
+        self.setObjectName("unit_hp_track")
+        self.setMinimumWidth(70)
+
+    def paintEvent(self, _event) -> None:  # type: ignore[override]
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing, True)
+        rect = QRectF(0.5, 2.5, self.width() - 1.0, self.height() - 5.0)
+        painter.setPen(QPen(QColor(theme.BORDER), 1.0))
+        painter.setBrush(QColor(theme.PANEL_ALT))
+        painter.drawRoundedRect(rect, 4, 4)
+        if self.owner.ratio > 0:
+            fill = QRectF(rect.left() + 1, rect.top() + 1, (rect.width() - 2) * self.owner.ratio, rect.height() - 2)
+            painter.setPen(Qt.NoPen)
+            painter.setBrush(self.owner.color())
+            painter.drawRoundedRect(fill, 3, 3)
 
 
 def skill_line(skill: Dict[str, Any]) -> str:
@@ -65,6 +114,8 @@ class UnitPanel(QFrame):
         head.addWidget(self.icon)
         head.addWidget(self.title, 1)
         layout.addLayout(head)
+        self.hp = HpBar(self)
+        layout.addWidget(self.hp)
         self.scroller = Scroller("unit_scroll")          # 技能多的时候（进化后 4 个）可以滚动
         self.body = label("", name="unit_body", wrap=True)
         self.scroller.box.addWidget(self.body)
@@ -81,6 +132,7 @@ class UnitPanel(QFrame):
         self.icon.setPixmap(QPixmap())
         self.title.setText("")
         self.body.setText("")
+        self.hp.set_hp(0, 0)
         self._shown = None                # 也丢掉对上一份投影的引用
         self._drop_buttons()
         self.scroller.refit()
@@ -100,6 +152,7 @@ class UnitPanel(QFrame):
         self.icon.setPixmap(QPixmap())
         self.title.setText(lines[0] if lines else "")
         self.body.setText("\n".join(lines[1:]))
+        self.hp.set_hp(0, 0)
         self.scroller.refit()
 
     def show_unit(self, view: Dict[str, Any], unit: Dict[str, Any], usable) -> None:
@@ -124,9 +177,9 @@ class UnitPanel(QFrame):
                                             for e in unit["evolves"])
         elif unit["eviolite"]:
             growth = "<br>装备着进化辉石：不能进化"
+        self.hp.set_hp(int(unit["hp"]), int(unit["max_hp"]))
         self.body.setText(
-            "HP %s %d/%d<br>EP %s %d/%d · XP %d · RP %d<br>本轮主动行动 %d 次 · 护盾 %d %s%s" % (
-                hp_bar(unit["hp"], unit["max_hp"]), unit["hp"], unit["max_hp"],
+            "EP %s %d/%d · XP %d · RP %d<br>本轮主动行动 %d 次 · 护盾 %d %s%s" % (
                 "◆" * unit["ep"] + "◇" * (unit["max_ep"] - unit["ep"]), unit["ep"], unit["max_ep"],
                 unit["xp"], unit["rp"], unit["active_actions"], unit["shield"], statuses, growth))
         for skill in unit["skills"]:

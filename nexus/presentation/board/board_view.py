@@ -230,7 +230,7 @@ class BoardView(QWidget):
         for token, tile, name in self.model.ghosts:
             draw_ghost(painter, self.tile_rect(tile), "%s %s" % (name, token))
         for tile, kind in self.highlights.items():
-            painter.fillRect(self.tile_rect(tile), theme.HIGHLIGHT.get(kind, theme.HIGHLIGHT["hover"]))
+            _draw_highlight(painter, self.tile_rect(tile), kind, side)
         for tile in self.dimmed:
             painter.fillRect(self.tile_rect(tile), DIM)
         painter.setBrush(Qt.NoBrush)
@@ -239,6 +239,7 @@ class BoardView(QWidget):
             if len(path) >= 2:
                 painter.setPen(QPen(theme.HIGHLIGHT["path"], side * 0.10, Qt.SolidLine, Qt.RoundCap))
                 painter.drawPolyline(line)
+                _draw_arrowhead(painter, self.tile_rect(path[-1]), line[-2], line[-1])
         for tile, name, owner in self.debug_units:
             draw_ghost(painter, self.tile_rect(tile), "%s %s" % (SIDE_LABEL.get(owner, ""), name),
                        color="#ff5fd2")
@@ -252,8 +253,8 @@ class BoardView(QWidget):
             self._draw_sliding(painter)
         for tile, text in self.badges.items():
             rect = self.tile_rect(tile)
-            painter.setPen(QPen(QColor("#0b0f17")))
-            painter.setBrush(QColor(theme.ACCENT))
+            painter.setPen(QPen(QColor("#0b2b1c")))
+            painter.setBrush(QColor(theme.GREEN))
             badge = QRectF(rect.right() - side * 0.30, rect.top(), side * 0.30, side * 0.26)
             painter.drawRoundedRect(badge, 3, 3)
             painter.setFont(theme.font(max(8, int(side * 0.18)), bold=True))
@@ -267,9 +268,9 @@ class BoardView(QWidget):
             painter.setFont(theme.font(max(7, int(side * 0.15)), bold=True))
             painter.drawText(badge, Qt.AlignCenter, text)
         if self.banner:
-            painter.setOpacity(0.82)
+            painter.setOpacity(0.86)
             painter.setPen(QPen(QColor(theme.ACCENT), 2))
-            painter.setBrush(QColor(theme.BG))
+            painter.setBrush(QColor(theme.PANEL))
             band = QRectF(origin.x() + side * 0.5, origin.y() + side * BOARD * 0.40, side * 8.0, side * 1.3)
             painter.drawRoundedRect(band, 8, 8)
             painter.setOpacity(1.0)
@@ -328,3 +329,48 @@ class BoardView(QWidget):
         tile = self.tile_at(event.pos())
         if tile is not None:
             self.tileClicked.emit(tile, event.button())
+
+
+def _draw_highlight(painter: QPainter, rect: QRectF, kind: str, side: float) -> None:
+    """一格上的操作标记（《UI 优化方案》§5 的视觉语法）：淡淡的底色之外，
+    合法移动 / 探索 / 部署是四角的角框（青 / 金 / 蓝），攻击范围与目标是一圈珊瑚色描边，
+    悬停是一圈细白描边——状态不靠反复叠加半透明色表达。"""
+    painter.fillRect(rect, theme.HIGHLIGHT.get(kind, theme.HIGHLIGHT["hover"]))
+    if kind not in theme.OUTLINE:
+        return
+    color = QColor(theme.OUTLINE[kind])
+    if kind in ("target", "start"):
+        painter.setPen(QPen(color, max(2.0, side * 0.055)))
+        painter.setBrush(Qt.NoBrush)
+        painter.drawRect(rect.adjusted(1.5, 1.5, -1.5, -1.5))
+        return
+    _brackets(painter, rect.adjusted(1.0, 1.0, -1.0, -1.0), color, max(1.6, side * 0.05), length=side * 0.24)
+
+
+def _brackets(painter: QPainter, rect: QRectF, color: QColor, width: float, length: float) -> None:
+    """四个角的 L 形角框。"""
+    left, top, right, bottom = rect.left(), rect.top(), rect.right(), rect.bottom()
+    painter.setPen(QPen(color, width, Qt.SolidLine, Qt.FlatCap))
+    painter.setBrush(Qt.NoBrush)
+    for cx, cy, dx, dy in ((left, top, 1, 1), (right, top, -1, 1), (left, bottom, 1, -1), (right, bottom, -1, -1)):
+        painter.drawLine(QPointF(cx, cy), QPointF(cx + dx * length, cy))
+        painter.drawLine(QPointF(cx, cy), QPointF(cx, cy + dy * length))
+
+
+def _draw_arrowhead(painter: QPainter, rect: QRectF, previous: QPointF, last: QPointF) -> None:
+    """路径终点的箭头：方向取最后一段的走向，尺寸约占半格。"""
+    dx, dy = last.x() - previous.x(), last.y() - previous.y()
+    norm = (dx * dx + dy * dy) ** 0.5
+    if norm <= 0.001:
+        return
+    dx, dy = dx / norm, dy / norm
+    size = rect.width() * 0.22
+    tip = QPointF(last.x() + dx * size * 0.9, last.y() + dy * size * 0.9)
+    back = QPointF(-dy, dx)
+    points = QPolygonF((tip, QPointF(last.x() - dx * size * 0.6 + back.x() * size * 0.5,
+                                     last.y() - dy * size * 0.6 + back.y() * size * 0.5),
+                        QPointF(last.x() - dx * size * 0.6 - back.x() * size * 0.5,
+                                last.y() - dy * size * 0.6 - back.y() * size * 0.5)))
+    painter.setPen(Qt.NoPen)
+    painter.setBrush(QColor(theme.HIGHLIGHT["path"]))
+    painter.drawPolygon(points)

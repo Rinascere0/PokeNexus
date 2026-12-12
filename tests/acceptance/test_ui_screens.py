@@ -197,7 +197,7 @@ class TestDeployScreen(ScreenCase):
         initial = next(u["name"] for u in view["own_units"] if u["id"] == info["initial_unit_id"])
         self.assertIn("第 1 步", deploy.step.text())
         self.assertIn(initial, deploy.step.text())
-        self.assertEqual(len(deploy.board.dimmed), 81 - len(starts))                 # 只让可以落子的格保持明亮
+        self.assertEqual(deploy.board.dimmed, set())                                 # 地形保持公开亮度：不再整片调暗
         self.assertEqual(sorted(t for t, kind in deploy.board.highlights.items() if kind == "deploy"), starts)
         self.assertFalse(deploy.confirm.isEnabled())
         other = next(t for t in range(81) if t not in starts)
@@ -218,7 +218,7 @@ class TestDeployScreen(ScreenCase):
         near = [t for t in starts if t != start and abs(t % 9 - start % 9) + abs(t // 9 - start // 9) <= limit]
         far = next(t for t in starts if t != start and t not in near)
         self.assertEqual(sorted(t for t, kind in deploy.board.highlights.items() if kind == "deploy"), near)
-        self.assertEqual(deploy.board.highlights[start], "target")
+        self.assertEqual(deploy.board.highlights[start], "start")                    # 起点：金色描边
         self.click_tile(far)                                                         # 离起点太远：点不动
         self.assertIsNone(deploy.tile)
         self.click_tile(near[0])
