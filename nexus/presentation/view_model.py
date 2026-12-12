@@ -44,6 +44,38 @@ STATUS_NAMES = {"burn": "灼烧", "poison": "中毒", "electrified": "感电", "
 CARD_KIND_NAMES = {"consumable": "道具", "weather": "天气卡", "tm": "学习机", "stone": "进化石", "eviolite": "进化辉石"}
 #: 对局里单位的三种状态（投影里给的是英文键）
 LIFE_NAMES = {"ACTIVE": "激活", "DORMANT": "休眠", "DEFEATED": "已击倒"}
+#: 单位的移动方式名（投影给的是英文键；选秀卡、部署名单与网页版共用）
+MOVEMENT_NAMES = {"land": "陆地", "water_walk": "水行", "fly": "飞行", "phase": "穿墙"}
+#: 技能的形状名
+SHAPE_NAMES = {"self": "自身", "melee": "近战", "line": "直线", "blast": "周围", "target": "指定", "area": "区域",
+               "global": "全图"}
+
+
+def skill_line(skill: Dict[str, Any]) -> str:
+    """技能的一行说明：费用、形状、主要效果（单位面板与网页版的技能条共用）。"""
+    parts = ["%d AP / %d EP" % (int(skill["ap"]), int(skill["ep"]))]
+    if skill["shape"] != "self":
+        parts.append(SHAPE_NAMES.get(str(skill["shape"]), str(skill["shape"]))
+                     + (str(skill["range"]) if skill["range"] else ""))
+    for effect in skill["effects"]:
+        op = str(effect["op"])
+        if op == "damage":
+            parts.append("威力 %+d" % int(effect["power"]))
+        elif op == "heal":
+            parts.append("回复 %d" % int(effect["amount"]))
+        elif op == "shield":
+            parts.append("护盾 %d" % int(effect["amount"]))
+        elif op == "status" and effect.get("on") != "self":
+            parts.append(STATUS_NAMES.get(str(effect["kind"]), "异常"))
+        elif op == "scout":
+            parts.append("侦察 %d 格" % int(effect["max_targets"]))
+        elif op == "move_bonus":
+            parts.append("移动 +%d" % int(effect["amount"]))
+        elif op == "restore_ep":
+            parts.append("EP +%d" % int(effect["amount"]))
+    if skill.get("no_counter"):
+        parts.append("不触发反击")
+    return " · ".join(parts)
 
 
 class TileModel(object):

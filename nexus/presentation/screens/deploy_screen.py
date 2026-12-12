@@ -21,9 +21,8 @@ from ..board.board_view import BoardView
 from ..panels import label
 from ..panels.log_view import LogView
 from ..settings import Settings
-from ..view_model import ROLE_NAMES, build_board, type_text
+from ..view_model import ROLE_NAMES, build_board, type_text, MOVEMENT_NAMES
 
-MOVEMENT_NAMES = {"land": "陆地", "water_walk": "水行", "fly": "飞行", "phase": "穿墙"}
 STEP_TEXT = (
     "第 1 步：在己方靠边的两行里，为初始伙伴「{initial}」点一个起点。\n"
     "离中央遗迹近、周围暗格多的地方更好探索。",

@@ -19,9 +19,8 @@ from ..assets import AssetStore
 from ..panels import Scroller, label
 from ..panels.log_view import LogView
 from ..settings import Settings
-from ..view_model import ROLE_NAMES, get_registry, side_name, type_text
+from ..view_model import ROLE_NAMES, get_registry, side_name, type_text, MOVEMENT_NAMES
 
-MOVEMENT_NAMES = {"land": "陆地", "water_walk": "水行", "fly": "飞行", "phase": "穿墙"}
 CARD_WIDTH, CARD_HEIGHT, ICON = 252, 150, 44
 ROSTER_WIDTH = 232
 #: 窗口比这窄时收起两侧阵容（《UI 优化方案》§2.2：低宽度下候选池优先，不让确认按钮消失）

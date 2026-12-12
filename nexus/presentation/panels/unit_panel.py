@@ -10,11 +10,8 @@ from PyQt5.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayou
 
 from .. import theme
 from ..assets import AssetStore
-from ..view_model import LIFE_NAMES, ROLE_NAMES, STATUS_NAMES, side_name, tile_intel_text, type_text
+from ..view_model import (LIFE_NAMES, ROLE_NAMES, STATUS_NAMES, skill_line, side_name, tile_intel_text, type_text)
 from . import Scroller, label
-
-SHAPE_NAMES = {"self": "自身", "melee": "近战", "line": "直线", "blast": "周围", "target": "指定", "area": "区域",
-               "global": "全图"}
 
 
 class HpBar(QFrame):
@@ -68,30 +65,6 @@ class HpTrack(QFrame):
             painter.setPen(Qt.NoPen)
             painter.setBrush(self.owner.color())
             painter.drawRoundedRect(fill, 3, 3)
-
-
-def skill_line(skill: Dict[str, Any]) -> str:
-    parts = ["%d AP / %d EP" % (skill["ap"], skill["ep"])]
-    if skill["shape"] != "self":
-        parts.append(SHAPE_NAMES.get(skill["shape"], skill["shape"]) + (str(skill["range"]) if skill["range"] else ""))
-    for effect in skill["effects"]:
-        if effect["op"] == "damage":
-            parts.append("威力 %+d" % int(effect["power"]))
-        elif effect["op"] == "heal":
-            parts.append("回复 %d" % int(effect["amount"]))
-        elif effect["op"] == "shield":
-            parts.append("护盾 %d" % int(effect["amount"]))
-        elif effect["op"] == "status" and effect.get("on") != "self":
-            parts.append(STATUS_NAMES.get(str(effect["kind"]), "异常"))
-        elif effect["op"] == "scout":
-            parts.append("侦察 %d 格" % int(effect["max_targets"]))
-        elif effect["op"] == "move_bonus":
-            parts.append("移动 +%d" % int(effect["amount"]))
-        elif effect["op"] == "restore_ep":
-            parts.append("EP +%d" % int(effect["amount"]))
-    if skill.get("no_counter"):
-        parts.append("不触发反击")
-    return " · ".join(parts)
 
 
 class UnitPanel(QFrame):
