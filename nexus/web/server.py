@@ -2,11 +2,13 @@
 
 接口（全部 JSON；状态 GET，动作 POST）：
 - ``GET  /api/state``          当前会话快照（状态、当前观看者的投影、带编号的合法命令表、战报……）
+- ``GET  /api/names``          规则数据的公开中文名字表（技能、属性、定位、移动、卡牌），页面启动拉一次
 - ``POST /api/new``            开新对局：``{"mode": "ai"|"hotseat"|"watch", "human_side": 0|1,
   "intercept": true, "seed": 整数或不给}``
 - ``POST /api/action``         提交一份合法命令：``{"id": 编号, "revision": 当前局面的修订号}``
 - ``POST /api/present_done``   "你选中了…"上点了知道了
 - ``POST /api/handoff``        交接遮罩上点了继续
+- ``POST /api/leave``          离开这一局回到主菜单（对局不保存）
 - ``GET  /img/pkm/<id>.gif``   棋子动图（素材仓里的原文件，浏览器自己解码）
 - ``GET  /img/icon/<id>.png``  小图标（icon.zip 里的原文件）
 - ``GET  /static/<文件>``      页面、样式与脚本
@@ -23,7 +25,7 @@ from typing import Any, Dict, Optional, Tuple
 
 from ..core.data.registry import DataRegistry
 from .assets import WebAssets
-from .session import GameSession
+from .session import GameSession, public_names
 
 STATIC = Path(__file__).resolve().parent / "static"
 MIME = {"html": "text/html; charset=utf-8", "css": "text/css; charset=utf-8",
@@ -40,6 +42,7 @@ class WebServer(ThreadingHTTPServer):
         super().__init__(address, Handler)
         self.registry = registry
         self.assets = WebAssets(sorted(registry.species))
+        self.names = public_names(registry)
         self.ai_delay = ai_delay
         self.session = None  # type: Optional[GameSession]
 
@@ -51,6 +54,12 @@ class WebServer(ThreadingHTTPServer):
         if int(getattr(self, "default_seed", 0) or 0) > 0 and not setup.get("seed"):
             setup["seed"] = int(getattr(self, "default_seed"))
         self.session = GameSession(self.registry, setup=setup, ai_delay=self.ai_delay)
+
+    def drop_session(self) -> None:
+        """离开这一局、回到主菜单：旧会话的线程停掉，状态回到 IDLE（没有对局）。"""
+        old, self.session = self.session, None
+        if old is not None:
+            old.close()
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -72,6 +81,8 @@ class Handler(BaseHTTPRequestHandler):
             self._image("icon", path[len("/img/icon/"):])
         elif path == "/api/state":
             self._json(self._session_data())
+        elif path == "/api/names":
+            self._json(self.server.names)
         else:
             self._error(404, "没有这个地址")
         return
@@ -94,6 +105,9 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({"ok": True})
             elif path == "/api/handoff":
                 self._session_call0("confirm_handoff")
+                self._json({"ok": True})
+            elif path == "/api/leave":
+                server.drop_session()
                 self._json({"ok": True})
             else:
                 self._error(404, "没有这个地址")

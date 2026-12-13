@@ -18,15 +18,20 @@ import threading
 from typing import Any, Dict, List, Optional
 
 from ..ai.rule_agent import RuleAgent
+from ..core.actions import ActionKind
 from ..app.match_controller import ControllerState as S
 from ..app.match_controller import MatchController
 from ..presentation import battle_text, result_text
 from ..presentation.targeting import footprint, target_tile
-from ..presentation.view_model import (MOVEMENT_NAMES, ROLE_NAMES, build_board, build_spectator_board, cost_text,
-                                       option_detail, option_title, side_name, tile_intel_text, type_text)
+from ..core.engine.render_util import TYPE_TEXT
+from ..presentation.view_model import (MOVEMENT_NAMES, ROLE_NAMES, ROUTE_NAMES, build_board, build_spectator_board,
+                                       cost_text, option_detail, option_title, side_name, skill_line, tile_intel_text,
+                                       type_text)
 
 #: 后台线程平时的轮询间隔（秒）；AI 两步之间的间隔单独配
 TICK_SECONDS = 0.12
+#: 开局两阶段的命令：页面只按 ``payload`` 找那一条
+_SETUP_KINDS = (ActionKind.DRAFT_PICK, ActionKind.DEPLOY)
 
 
 class GameSession(object):
@@ -167,11 +172,14 @@ class GameSession(object):
                 data["intel"] = self._intel(view)
                 data["board"] = self._board(view)
                 data["victory"] = _victory_summary(view)
+                data["discard"] = _discard_names(view, self.registry)
                 if data["phase"] == "DEPLOY":
                     data["deploy_roster"] = _deploy_roster(view)
             if controller.state == S.ACTING:
                 data["options"] = self._options(view)
                 data["choices"] = _choice_kind(view)
+                if data["choices"] is not None:
+                    data["candidates"] = _choice_candidates(view, self.registry)
             if controller.state == S.PRESENTING and controller.reveal is not None:
                 data["reveal"] = controller.reveal
                 data["await"] = "present_done"
@@ -179,8 +187,7 @@ class GameSession(object):
                 spec = controller.spectator_view()
                 data["result"] = {"headline": result_text.headline(spec["result"]),
                                   "board": _board_dict(build_spectator_board(spec, self.registry)),
-                                  "rosters": [result_text.roster_rows(spec, 0), result_text.roster_rows(spec, 1)],
-                                  "view": spec}
+                                  "rosters": [result_text.roster_rows(spec, 0), result_text.roster_rows(spec, 1)]}
                 data["seed"] = int(controller.engine.state.seed)
             return data
 
@@ -193,20 +200,23 @@ class GameSession(object):
         table = []
         for index, option in enumerate(self.controller.options()):
             action = option.action
-            try:
-                detail = option_detail(option, view)
-            except Exception:
-                detail = option_title(option, view)
-            table.append({
+            row = {
                 "id": index, "kind": action.kind.name, "unit_id": action.unit_id,
                 "skill_id": action.skill_id, "card_instance_id": action.card_instance_id,
                 "route": action.route, "choice_ids": list(action.choice_ids),
                 "tile": target_tile(option), "path": [int(t) for t in action.path],
-                "footprint": [int(t) for t in footprint(option, view)],
-                "title": option_title(option, view), "detail": detail, "cost": cost_text(option),
-                "bubble": battle_text.describe(option, view),
+                "title": option_title(option, view), "cost": cost_text(option),
                 "payload": _plain(action.payload),
-            })
+            }
+            if action.kind not in (_SETUP_KINDS):
+                # 选秀与部署有几百条命令，页面只按 payload 找那一条，用不着预览文字与作用范围
+                try:
+                    row["detail"] = option_detail(option, view)
+                except Exception:
+                    row["detail"] = row["title"]
+                row["footprint"] = [int(t) for t in footprint(option, view)]
+                row["bubble"] = battle_text.describe(option, view)
+            table.append(row)
         self._options_cache = (key[0], key[1], table)
         return table
 
@@ -236,6 +246,23 @@ class GameSession(object):
         return data
 
 
+def public_names(registry) -> Dict[str, Any]:
+    """规则数据的公开名字表（技能、技能说明行、属性、定位、移动方式、卡牌）。
+    挂在独立的 ``GET /api/names`` 上，页面启动拉一次，不混进每轮的 ``/api/state``——
+    省掉重复传输，也守住 ``/api/state`` 里不出现对局无关的牌名与技能名。"""
+    return {
+        "skills": dict((key, entry.name) for key, entry in registry.skills.items()),
+        "types": dict(TYPE_TEXT),
+        "roles": dict(ROLE_NAMES),
+        "movement": dict(MOVEMENT_NAMES),
+        "cards": dict((key, entry.name) for key, entry in registry.cards.items()),
+        "skill_info": dict((key, {"name": entry.name, "line": skill_line({
+            "ap": entry.ap, "ep": entry.ep, "shape": entry.shape.name.lower(), "range": entry.range,
+            "effects": list(entry.effects), "no_counter": entry.no_counter})})
+                           for key, entry in registry.skills.items()),
+    }
+
+
 def _choice_kind(view: Dict[str, Any]) -> Optional[str]:
     """现在有没有等着玩家做的选择：强化三选一（augment）或裂隙（rift）。与对局屏同一套判断。"""
     augment = view["augment"]
@@ -245,6 +272,29 @@ def _choice_kind(view: Dict[str, Any]) -> Optional[str]:
     if pending is not None and pending["kind"] != "momentum_move":
         return "rift"
     return None
+
+
+def _choice_candidates(view: Dict[str, Any], registry) -> List[Dict[str, Any]]:
+    """等着玩家选的候选（名字与说明）。强化三选一的候选投影里自带；裂隙的候选投影里只有强化 ID，
+    名字查规则数据——与桌面版 ``BattleScreen._choice_candidates`` 同一套。"""
+    augment = view["augment"]
+    if augment is not None and augment["chosen"] is None:
+        return [{"id": str(item["id"]), "name": str(item["name"]), "desc": str(item.get("desc") or "")}
+                for item in augment["candidates"]]
+    pending = view["pending"]
+    out = []  # type: List[Dict[str, Any]]
+    if pending is not None:
+        for augment_id in pending["context"]["candidates"]:
+            entry = registry.augments.get(augment_id)
+            out.append({"id": str(augment_id), "name": entry.name if entry is not None else str(augment_id),
+                        "desc": entry.desc if entry is not None else ""})
+    return out
+
+
+def _discard_names(view: Dict[str, Any], registry) -> List[str]:
+    """弃牌堆最近 8 张牌的名字（投影里给的是卡牌 ID；哪些牌算公开由投影决定）。"""
+    cards = registry.cards
+    return [cards[card_id].name if card_id in cards else str(card_id) for card_id in view["cards"]["discard"][:8]]
 
 
 def _board_dict(model: Any) -> Dict[str, Any]:
@@ -294,8 +344,13 @@ def _victory_summary(view: Dict[str, Any]) -> Dict[str, Any]:
             defeated = sum(1 for u in view["own_units"] if u["life"] == "DEFEATED")
         else:
             defeated = int(opponent["defeated"])
-        sides.append({"side": side, "declaration": player.get("declaration"), "relics": relics[side],
-                      "defeated": defeated, "rp": rp[side]})
+        declaration = player.get("declaration")
+        if declaration:
+            said = "宣言「%s」· 第 %d 轮" % (ROUTE_NAMES.get(str(declaration.get("route") or ""), "—"),
+                                         int(declaration.get("declared_round") or 0))
+        else:
+            said = "宣言：—"
+        sides.append({"side": side, "declaration": said, "relics": relics[side], "defeated": defeated, "rp": rp[side]})
     return {"sides": sides}
 
 

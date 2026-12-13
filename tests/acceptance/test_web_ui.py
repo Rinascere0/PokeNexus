@@ -196,6 +196,28 @@ class WebCase(unittest.TestCase):
         with self.assertRaises(urllib.error.HTTPError):
             _get(self.port, "/img/pkm/..%2Fbg.png")
 
+    def test_leave_returns_to_idle_and_drops_session(self):
+        _post(self.port, "/api/new", {"mode": "ai", "human_side": 0, "seed": 2})
+        state = self.wait_acting()
+        self.assertEqual(state["phase"], "DRAFT")
+        result = _post(self.port, "/api/leave", {})
+        self.assertTrue(result["ok"])
+        after = self.state()
+        self.assertEqual(after["state"], "IDLE")
+        self.assertNotIn("view", after)
+
+    def test_public_name_table_and_css_respects_hidden(self):
+        _status, _mime, body = _get(self.port, "/api/names")
+        names = json.loads(body.decode("utf-8"))
+        for table in ("skills", "types", "roles", "movement", "cards", "skill_info"):
+            self.assertTrue(names.get(table), "名字表里缺 %s" % table)
+        self.assertEqual(len(names["skills"]), len(self.server.registry.skills))
+        self.assertEqual(len(names["cards"]), len(self.server.registry.cards))
+        self.assertIn("line", names["skill_info"][sorted(names["skill_info"])[0]])
+        css = (ROOT / "nexus" / "web" / "static" / "style.css").read_text(encoding="utf-8")
+        # 2026-12-13 的黑屏回归钉死：带 display 的 .overlay 绝不能压过 HTML hidden 属性
+        self.assertIn("[hidden] { display: none !important; }", css)
+
     def test_the_web_server_does_not_import_qt(self):
         for path in (ROOT / "nexus" / "web").glob("*.py"):
             source = path.read_text(encoding="utf-8")
